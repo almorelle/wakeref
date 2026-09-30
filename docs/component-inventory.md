@@ -1,118 +1,143 @@
 # Component & Page Inventory — WakeRef
 
-> Generated: 2026-06-11 · Updated: 2026-09-02 (full rescan)
+> Generated: 2026-06-11 · Updated: 2026-09-30 (full rescan / deep)
 
-WakeRef is a React 19 SPA. UI is plain React function components with **CSS Modules** (`*.module.css`) per component/page, plus one global design system in `src/index.css` (CSS custom properties, theming via `data-theme` attribute). No UI component library, no Tailwind. Icons come from `@tabler/icons-react`, wrapped by a single `Icon` component.
+WakeRef is a React 19 SPA. UI is plain function components with **CSS Modules** (`*.module.css`) per component/page, plus one global design system in `src/index.css`. No UI library, no Tailwind. Icons come from `@tabler/icons-react`, wrapped by a single `Icon` component.
+
+## Design system — direction « papier »
+
+Applied site-wide in August 2026 (source: `proto-assets/DESIGN.md` + mockup v7). A printed fanzine rather than an interface: ink on paper, dotted rules, sharp corners, **no shadows**, paper grain on `body`. Tokens in `src/index.css` are authoritative.
+
+- **Ink + magenta only.** Category, sport and discipline colors are gone; the legacy aliases (`--c-wake`, `--c-ws`, `--c-seated`) now all resolve to ink. To tell families apart in a list, use the **accent shade scale** `--c-accent-s1…s5` — e.g. kicker / jib / air / off-course = s1 / s2 / s3 / s4 in the Compo, `ParcoursSetup`, `/juge` and the course minimap. A shade never carries text (s1 is pale in the dark theme, s4 in the light one): it goes on a thick left border or a frame.
+- **State feedback keeps its color** (`--c-danger`, `--c-success`): success/error, judging corrections, quiz answers, judge ratings and falls. A state distinguished by its label alone is a regression.
+- **Text on a solid fill** uses `--c-bg` (flips with the theme) for ink/state fills, `#fff` for magenta fills.
+- **Type:** Bebas Neue (`--font-title`) for names and titles, Permanent Marker (`--font-hand`) for annotations and stamps only, Archivo (`--font-body`) for text and all UI chrome.
+- **Themes:** light = paper `#dcd2de`, dark = "night edition" `#1a1420`; the toggle stays.
+- `--r-sm…xl` are all `0`; `--r-round` is reserved for genuinely circular things (play button, quiz score, rating dots).
+- **No duotone filter on videos** (tried, removed).
 
 ## State management
 
-No Redux/Zustand. State is React-local plus two React Contexts, and one `useReducer` store for the competition module:
+No Redux/Zustand. React-local state, two Contexts, and one `useReducer` store for the judge app:
 
 | Context / store | File | Exposes | Persistence |
 |-----------------|------|---------|-------------|
-| `LanguageProvider` | `src/contexts/LanguageContext.jsx` (hooks in `language-context.js`) | `useLanguage()` → `{lang, setLang}`; `useLocalizedField()` → picks `_en` field with FR fallback | `localStorage['wakeref_lang']`; defaults to browser language, then `fr` |
-| `ThemeProvider` | `src/contexts/ThemeContext.jsx` (hook in `theme-context.js`) | `useTheme()` → `{theme, setTheme, toggleTheme}` | `localStorage['wakeref_theme']`; defaults to `prefers-color-scheme`; applies `data-theme` + updates `theme-color` meta |
-| `useHeatStore` | `src/lib/competition/heatStore.js` | `heatReducer` state (riders, runs, scores, navigation cursors) + `dispatch` | `localStorage['wakeref_heat_<code>']`, autosaved on every change |
+| `LanguageProvider` | `contexts/LanguageContext.jsx` (hooks in `language-context.js`) | `useLanguage()` → `{lang, setLang}`; `useLocalizedField()` → `_en` field with FR fallback | `wakeref_lang`; defaults to browser language, then `fr` |
+| `ThemeProvider` | `contexts/ThemeContext.jsx` (hook in `theme-context.js`) | `useTheme()` → `{theme, setTheme, toggleTheme}` | `wakeref_theme`; defaults to `prefers-color-scheme`; sets `data-theme` + `theme-color` meta |
+| `useHeatStore` | `lib/judge/heatStore.js` | heat state (riders, runs, scores, cursors) + `dispatch` | `wakeref_heat_<code>`, autosaved on every change |
 
-> **Import the hooks from the `-context.js` modules**, not from the `.jsx`: the provider files export only their Provider so they stay fast-refresh clean.
+> Import the hooks from the `-context.js` modules, not from the `.jsx`: provider files export only their Provider so they stay fast-refresh clean. Same reason `lib/videoSource.js` and `hooks/useInView.js` live outside the components that use them.
 
-Provider order (`src/main.jsx`): `BrowserRouter` → `ThemeProvider` → `LanguageProvider` → `App`.
+Provider order (`main.jsx`): `BrowserRouter` → `ThemeProvider` → `LanguageProvider` → `App`. Admin toasts: a single `useToast` lives in `AdminLayout` (which never unmounts between admin pages) and is handed to pages through `useOutletContext()`, so a toast survives a `navigate()`.
 
 ## Hooks
 
 | Hook | File | Purpose |
 |------|------|---------|
-| `useAuth` | `src/hooks/useAuth.js` | Wraps `supabase.auth`: `{session, loading, signIn, signOut}`; subscribes to `onAuthStateChange` |
-| `useToast` | `src/hooks/useToast.js` | Toast queue: `{toasts, toast(message, type, opts), dismiss}`; auto-dismiss (default 3.5 s), optional action button |
-| `useScrollDrive` | `src/hooks/useScrollDrive.js` | Scroll-driven animation progress (home hero) |
-| `useT` | `src/i18n/useT.js` | Returns the current-language translation map from `translations.js` |
-| `useLanguage`, `useLocalizedField` | `src/contexts/language-context.js` | (see above) |
-| `useTheme` | `src/contexts/theme-context.js` | (see above) |
-| `useHeatStore` | `src/lib/competition/heatStore.js` | Heat state + autosave for the competition judge app |
-| `useCompetitionVoice` | `src/lib/competition/voice.js` | Push-to-talk recorder + non-blocking transcription queue feeding the Run tab |
+| `useAuth` | `hooks/useAuth.js` | `{session, loading, signIn, signOut}`; subscribes to `onAuthStateChange` |
+| `useToast` | `hooks/useToast.js` | `{toasts, toast(message, type, opts), dismiss}`; auto-dismiss 3.5 s, optional action |
+| `useScrollDrive` | `hooks/useScrollDrive.js` | Scroll-driven animation progress (home) |
+| `useInView` | `hooks/useInView.js` | Mounts heavy content (video metadata, thumbnails) when near the viewport; mounts immediately without `IntersectionObserver` |
+| `useTrackFigureView(id)` | `hooks/useTrackFigureView.js` | `track_figure_view` once per day per browser; sweeps legacy `wakeref_viewed_*` keys |
+| `useTrackPageView()` | `hooks/useTrackPageView.js` | `track_page_view` for the current route **pattern**, called once in `PublicLayout`; unlisted routes send nothing |
+| `useTrackCompetitionView(id)` | `hooks/useTrackCompetitionView.js` | `track_competition_view` by id; pass `null` until the comp is loaded (a 404 writes nothing) |
+| `useT` | `i18n/useT.js` | Current-language translation map |
+| `useLanguage`, `useLocalizedField`, `useTheme` | `contexts/*-context.js` | (above) |
+| `useHeatStore` | `lib/judge/heatStore.js` | Heat state + autosave for the judge app |
+| `useJudgeVoice` | `lib/judge/voice.js` | Push-to-talk recorder + non-blocking transcription queue for the Run tab |
+
+All three trackers are best-effort: errors are swallowed, a failed measurement never shows.
 
 ## Shared components (`src/components/`)
 
 | Component | Purpose |
 |-----------|---------|
-| `Navbar` | Public nav: desktop topbar (transparent → translucent on scroll), mobile topbar (logo/theme/lang), mobile bottom tab bar |
-| `Footer` | Site footer — nav shortcuts + the **only** entry point to `/legal`, `/terms`, `/privacy` |
-| `RunSaisie` (+ `.module.css`) | **Shared run-capture UI**, used by both `Compo` and `JudgeTraining`. Its add modes, approach axis, rewind toggle and jib lists are all driven by the active grid from `lib/compoGrids.js` |
-| `Icon` | Central wrapper mapping string names → `@tabler/icons-react` icons (one import surface for the whole app) |
-| `FigureCard` (+ `.module.css`) | Trick card used in lists/grids |
-| `FilterDropdown` (+ `.module.css`) | Multi-select filter used on `/figures` |
-| `Badges` | Difficulty / sport / attribute badges |
-| `DifficultyDots` | 1–5 difficulty dot indicator |
-| `LangSwitcher` (+ `.module.css`) | FR/EN toggle, wired to `LanguageContext` |
-| `SEO` | Imperatively sets `document.title` + meta/OG tags per page & language (no react-helmet) |
-| `Toast` | Renders the toast queue from `useToast` |
-| `ScrollToTop` | Resets scroll position on route change |
-| `competition/CableMinimap` (+ `.module.css`) | Course minimap: pulleys, zones, current judging position |
+| `Navbar` | No inline items: burger + title + theme / language / search. Everything else sits in a **full-screen menu** with a live search (`searchFigures`, capped result count, then a link to the catalogue). No mobile bottom bar anymore |
+| `Footer` | Site shortcuts + the entry points to `/submit`, `/competitions/proposer`, `/legal`, `/terms`, `/privacy` |
+| `RunSaisie` | **Shared run-capture UI** for `Compo` and `JudgeTraining`; add modes, approach axis, rewind toggle and jib lists are driven by the active grid (`lib/compoGrids.js`). Obstacle families shown with the accent shade scale |
+| `VideoCards` | **The single video card**, used by figure and competition pages. Owns platform detection (`lib/videoSource.js`, URL first, `source_type` fallback), thumbnail resolution and its failure, deferred mounting (`useInView`) and the outbound link. **No embedded player anywhere** — YouTube/Instagram open on the host in a new tab. `variant="figure"` (thumbnail alone, title/credit below) or `variant="competition"` (title + CTA over the thumbnail). A YouTube row with no parsable id renders an inert placeholder |
+| `CompetitionRibbon` | **The single competition feed**: vertical timeline, future at the top. Queries nothing — rows arrive sorted/filtered. `suggest` adds the "?" contribution row (agenda only). `timeline` (default on) groups scroll-to-now on mount, year separators, the "aujourd'hui" tape and the compact form of past/other-year rows; tour pages turn it off (one size for every round, past rounds told apart by ink only) |
+| `RemoteLogo` | Bucket image resolved by naming convention; `getPublicUrl` never checks existence, so it falls back on the first error (to nothing, or to the provided `fallback`, e.g. initials). Reserves a min width equal to `height` so a lazy image of zero area still loads; `eager` for logos high on the page |
+| `Icon` | String name → Tabler icon (the one import surface) |
+| `FigureCard` | Trick card for lists/grids |
+| `FilterDropdown` | Multi-select filter on `/figures` |
+| `Badges`, `DifficultyDots` | Difficulty / sport / attribute badges; 1–5 dot indicator |
+| `LangSwitcher` | FR/EN toggle |
+| `SEO` | Imperatively sets title / meta / OG / canonical / `noindex` per page & language (no react-helmet) |
+| `Toast` | Renders the `useToast` queue |
+| `ScrollToTop` | Resets scroll on route change (except where a page restores its own position) |
+| `judge/CableMinimap` | Course minimap SVG — pulleys, zones by type (accent shades), start/finish marks, current zone drawn thicker on top. Geometry ported verbatim from the prototype; used by `/juge` and `admin/ParcoursSetup` |
 
-## Public pages (`src/pages/`)
-
-| Page | Route | Notes |
-|------|-------|-------|
-| `Home` | `/` | Hero (scroll-driven clips) + `home_stats`, **most-viewed** and **recent-video** rows (both RPC-backed, display-ready `figures_card`) |
-| `Figures` | `/figures` | Searchable/filterable trick list; reads `figures_card`, search via `searchFigures` lib; category filter via `?cat=` |
-| `FigureDetail` | `/figures/:slug` | Full trick page: description/tips (localized, **per-discipline facet** persisted in `wakeref_facet`), videos, prerequisites, switch group, takedown form; **trick breakdown** (`lib/trickDecomposition.js`) + **built-on tree**; fires `track_figure_view` |
-| `Quiz` | `/quiz` | Video-based guess-the-trick quiz |
-| `Compo` | `/compo`, `/compo/:id` | Run builder. The page owns state, persistence and sharing; **scoring lives in `lib/compoGrids.js`** and capture in `<RunSaisie>`. Saves to `compositions`, shareable by id |
-| `CompositionSimple` | `/compo-old` | Legacy simple composition, kept for existing links |
-| `JudgeTraining` | `/judge` | Pick a published reference run → judge it from video with `<RunSaisie>` → `diffRuns` against the official solution. Phases: `select` → `judge` → `correct` |
-| `JudgeVoice` | `/judge/voix` | Voice lab (FR-only, unlisted in the nav): Web Speech vs local Whisper, the two house models, jib composer, and the IndexedDB dataset recorder with `.zip` export |
-| `Contact` | `/contact` | Contact form → `send-contact` Edge Function |
-| `SubmitVideo` | `/submit` | Public "suggest a video" form → `video_submissions` insert (triggers email webhook) |
-| `Legal` | `/legal`, `/terms`, `/privacy` | Three named exports (`LegalNotice`, `Terms`, `Privacy`) from one module, lazily split per route |
-| `NotFound` | `*` | 404 |
-
-## Chromeless judging pages (no Navbar/Footer)
+## Public pages (`PublicLayout`: Navbar + Footer, page views counted)
 
 | Page | Route | Notes |
 |------|-------|-------|
-| `France2026` | `/composition-simple` | Full-screen France 2026 scoring sheet. **Self-contained grids** (`RAW_GRIDS`) — deliberately independent of `compoGrids.js` so the official sheet doesn't move when app grids evolve. State in `localStorage` |
-| `competition/CompetitionView` | `/competition`, `/competition/:code` | Loads a course by short code (`get_parcours`), then hosts two tabs over `useHeatStore` |
-| `competition/HeatTab` | (tab) | Riders, run count, run-2 order, scores `/100` (`DNS` / `FRS`), ranking |
-| `competition/RunTab` | (tab) | Zone-by-zone capture along the course, with push-to-talk dictation queued through `useCompetitionVoice` |
+| `Home` | `/` | Cover clips (first clip hard-coded in `heroClips.js`, poster in `public/hero-poster.jpg`) + `home_stats`, **most-viewed** and **recent-video** rows |
+| `Figures` | `/figures` | Searchable/filterable catalogue over `figures_card`; `?cat=` filter |
+| `FigureDetail` | `/figures/:slug` | Description/tips per **discipline facet** (`wakeref_facet`), `VideoCards` + an in-place player for WakeRef-hosted uploads only, prerequisites, switch group, built-on tree, rotation breakdown, takedown form; counted via `useTrackFigureView` |
+| `Quiz` | `/quiz` | Video guess-the-trick quiz with gender parity per session (`performer_gender`) |
+| `Competitions` | `/competitions` | Agenda feed (`CompetitionRibbon` with `suggest`), anchored on today |
+| `CompetitionDetail` | `/competitions/:idSlug` | Standalone comp page: dates (never the Dec-31 artefact), live/entry links first, other links, `VideoCards variant="competition"`, affiliation block (tour logo + page link, or FFSNW logo + federal page link). Back link does `navigate(-1)` when arriving from the feed. Counted via `useTrackCompetitionView` |
+| `TourCompetitions` | `/competitions/circuit/:slug` | Current year of one tour; loads all years so "no such tour" (404) differs from "no round this year" (stated) |
+| `FederalCompetitions` | `/competitions/federales` | Named export of `TourCompetitions.jsx`, same view/hook; no 404, an empty year is stated |
+| `SubmitCompetition` | `/competitions/proposer` | Name + free-text date + optional URL; validates the raw URL before `externalUrl` normalizes it; focus moves to the confirmation |
+| `Compo` | `/composition`, `/composition/:id` | Run builder. Owns state, persistence, sharing; scoring in `lib/compoGrids.js`, capture in `RunSaisie`; canonical always `/composition` |
+| `CompositionSimple` | `/grille-composition-old` | Legacy, `noindex`, unlinked (listed in `/admin/special`) |
+| `JudgeTraining` | `/entrainement-juge` | Pick a published reference run → judge it with `RunSaisie` → `diffRuns` against the solution. Phases `select` → `judge` → `correct` |
+| `JudgeVoice` | `/entrainement-juge/voix` | Voice lab (FR-only, unlinked): Web Speech vs local Whisper, the two house models, jib composer, IndexedDB dataset recorder + `.zip` export |
+| `Contact` | `/contact` | → `send-contact` Edge Function |
+| `SubmitVideo` | `/submit` | → `video_submissions`; shows the rate-limit/insert failure instead of claiming success |
+| `Legal` | `/legal`, `/terms`, `/privacy` | Three named exports, split per route |
+| `NotFound` | `*` | 404 — also what `/compo*`, `/judge*`, `/competition*` now return (legacy redirects removed 2026-09-13) |
 
-## Admin pages (`src/pages/admin/`)
+`/competitions/proposer` and `/competitions/federales` are declared **before** `/competitions/:idSlug` in `App.jsx`, otherwise they would be read as competition ids.
 
-All lazy-loaded and **never bundled into the public chunk** (code-split in `App.jsx`). Guarded by `AdminLayout`.
+## Chromeless judging pages (no Navbar/Footer, French-only, not counted)
 
 | Page | Route | Notes |
 |------|-------|-------|
-| `Login` | `/admin/login` | Email/password sign-in (outside the guard) |
-| `AdminLayout` | `/admin/*` wrapper | Auth guard (redirects to `/admin/login`); sidebar + mobile drawer nav |
-| `AdminDashboard` | `/admin` | Counts across tables + thumbnail/video coverage |
-| `AdminFigures` | `/admin/figures` | Figure list/management |
-| `FigureForm` | `/admin/figures/new`, `/admin/figures/:id/edit` | Create/edit/**duplicate** a figure: prerequisites, bilingual fields, multi-discipline `sports[]` + per-discipline tips, discipline-aware `approach[]` options (hs/ts vs regular/fakie), built-on parent, and a **rotation builder** writing `spin`/`inverts`/`rewind_degs`/`rotation_type` |
-| `AdminVideos` | `/admin/videos` | Upload/remove videos (Storage), manage `videos` rows |
-| `AdminNoVideos` | `/admin/no-videos` | Figures missing (uploaded) videos — foldable sections |
-| `AdminSubmissions` | `/admin/submissions` | Moderate `video_submissions` |
-| `AdminTakedowns` | `/admin/takedowns` | Handle `takedown_requests` |
+| `France2026` | `/grille-composition` | Full-screen France 2026 sheet. **Self-contained grids** (`RAW_GRIDS`) — independent of `compoGrids.js` on purpose so the official sheet doesn't move. State in `wakeref_france2026` |
+| `judge/JudgeView` | `/juge`, `/juge/:code` | Code gate, loads a course (`get_parcours`), hosts two tabs over `useHeatStore` |
+| `judge/HeatTab` | (tab) | Riders, run count, run-2 order, scores `/100` (`DNS` / `FRS`), live ranking, voice-model preload |
+| `judge/RunTab` | (tab) | Zone-by-zone capture along the course (deck of upcoming zones, side rail int/ext, air bucket, ratings), push-to-talk through `useJudgeVoice` |
+
+## Admin pages (`src/pages/admin/`, French-only by design)
+
+All lazy-loaded and never bundled into the public chunk; guarded by `AdminLayout`. Labels are plain French literals, not `useT()` keys.
+
+| Page | Route | Notes |
+|------|-------|-------|
+| `Login` | `/admin/login` | Outside the guard |
+| `AdminLayout` | `/admin/*` wrapper | Auth guard, sidebar + mobile drawer (Esc closes), single toast host |
+| `AdminDashboard` | `/admin` | Counts across tables (incl. competitions and their submissions), thumbnail/video coverage, view totals |
+| `AdminFigures` · `FigureForm` | `/admin/figures`, `/new`, `/:id/edit` | Figure CRUD + duplicate: bilingual fields, `sports[]` + per-discipline tips, discipline-aware `approach[]`, built-on parent, rotation builder |
+| `AdminVideos` | `/admin/videos` | Upload/remove videos; `VideoThumbField` under the source link when no file is attached |
+| `AdminNoVideos` | `/admin/no-videos` | Figures missing (uploaded) videos |
+| `AdminSubmissions` · `AdminTakedowns` | `/admin/submissions`, `/admin/takedowns` | Moderate the two video inboxes |
 | `AdminCompositions` | `/admin/compositions` | List/delete saved runs |
-| `AdminJudgeRuns` | `/admin/judge-runs` | List/delete reference runs (also removes the Storage video) |
-| `JudgeRunForm` | `/admin/judge-runs/new`, `/admin/judge-runs/:id/edit` | Create/edit a reference run: metadata, video (upload or URL), `solution` JSON, publish flag |
-| `AdminCompetitions` | `/admin/competitions` | List courses, copy share code, duplicate, delete |
-| `CompetitionSetup` | `/admin/competitions/new`, `/admin/competitions/:id/edit` | Build a course: cable direction, pulley count/start, zones (modules / blocks), second-pass twins |
+| `AdminJudgeRuns` · `JudgeRunForm` | `/admin/runs-entrainement-juge`, `/new`, `/:id/edit` | Reference runs: metadata, video (upload or URL), `solution`, publish flag |
+| `AdminParcours` · `ParcoursSetup` | `/admin/parcours`, `/new`, `/:id/edit` | Courses: cable direction, pulley count/start, zones (modules / air blocks), 2nd-pass twins, share code, duplicate |
+| `AdminCompetitions` · `CompetitionForm` | `/admin/competitions`, `/new`, `/:id/edit` | Agenda CRUD, one-click cancel, publish flag, poster/logo upload (UUID names), ordered video links with `VideoThumbField` per row (validated, then saved by wholesale replace) |
+| `AdminCompetitionSubmissions` | `/admin/competition-submissions` | Suggestion inbox; unhandled first |
+| `AdminViews` | `/admin/vues` | The three counters: 30 d / 12 m / all-time totals with first-measure date, monthly curve (current month flagged partial, pre-measure months dropped), top 30 d vs 12 m, never-viewed figures, "Pages du site", competitions. States on screen that it counts **views, not visitors** |
+| `AdminSpecial` | `/admin/special` | Directory of public pages no menu leads to (`/grille-composition`, `/juge`, `/entrainement-juge/voix`, `/grille-composition-old`) plus the footer-linked ones kept out of the sitemap. **Hand-held on purpose — adding a public route means adding a line here** |
 
 ## i18n
 
-Two languages, `fr` (default) + `en`. All UI strings in `src/i18n/translations.js` as `{ fr: {…}, en: {…} }` (~660 lines). DB content is bilingual via `field` / `field_en` columns, resolved at render time by `useLocalizedField()` (FR fallback). Language persisted in `localStorage`.
-
-**Exception:** the judging surfaces (`JudgeVoice`, `France2026`, `competition/*`) ship French-only strings inline. Judges are francophone and the vocabulary is the FFSNW's; adding an EN layer there would be cost without a user.
+`fr` (default) + `en`. Public UI strings in `src/i18n/translations.js` (`{ fr, en }`, ~810 lines). DB content bilingual via `field` / `field_en`, resolved by `useLocalizedField()` (FR fallback). **French-only by design:** the whole `/admin/*` back-office, and the judging surfaces (`/entrainement-juge/voix`, `/grille-composition`, `/juge/*`). The competitions tables carry no translatable prose, so no `_en` columns.
 
 ## Static reference data (`src/data/`)
 
-- `categories.js` — **14** categories with `{id, name, slug, icon, color}` (mirrors the `categories` table, adds icons). Note: the `Jib` category (id 9) was formerly "Slides".
-- `contexts.js` — 4 trick contexts: `kicker`, `feature`, `flat`, `air_trick` (with icon + color). The former `jib` context was migrated to `feature`.
-- `heroClips.js` — home hero video clips.
+- `categories.js` — 14 categories `{id, name, slug, icon, color}` (color kept for data parity, not rendered).
+- `contexts.js` — `kicker`, `feature`, `flat`, `air_trick`.
+- `heroClips.js` — cover clips; changing `HERO_FIRST` means re-running `node scripts/hero-poster.mjs`.
 
 ## Conventions for new UI
 
-- One component per file; co-locate a `*.module.css` next to it.
-- Use the global CSS variables / classes from `index.css` (`.btn-icon`, `.spinner`, theme tokens) before adding new ones.
-- Add icons through `Icon` (extend its name map) rather than importing Tabler icons directly elsewhere.
-- New UI strings go in **both** `fr` and `en` of `translations.js`; new DB-backed text fields come in `field` + `field_en` pairs.
-- Keep domain logic out of components: scoring, diffing, course/run models and the voice pipeline all live in `src/lib/` as React-free modules.
-- `npm run lint` enforces the strict `react-hooks` (React Compiler) rules — no `setState` synchronously in a `useEffect` body, no component declared during render, no ref access during render.
+- One component per file with a co-located `*.module.css`; reuse the tokens and global classes of `index.css` (`.btn-icon`, `.spinner`…) before adding any.
+- Before adding a hue, check it can't be a shade of the accent. State colors are the only exception.
+- Icons through `Icon`. New public strings in both `fr` and `en`; new DB text in `field` + `field_en` pairs.
+- Keep domain logic out of components (`src/lib/`, React-free).
+- Video → `VideoCards`; competition list → `CompetitionRibbon`. Don't fork either.
+- A new public route → a line in `AdminSpecial` if unlinked, and in `pageViews.js` + `page_routes` if it should be counted.
+- `npm run lint` enforces the strict React-Compiler `react-hooks` rules — no synchronous `setState` in an effect body, no component declared during render, no ref access during render.

@@ -1,24 +1,25 @@
 # WakeRef — Project Documentation Index
 
-> Primary entry point for AI-assisted development. Generated 2026-06-11 · Updated 2026-09-02 (BMAD document-project, full rescan / deep).
+> Primary entry point for AI-assisted development. Generated 2026-06-11 · Updated 2026-09-30 (BMAD document-project, full rescan / deep).
 
 ## Project Overview
 
 - **Type:** Monolith — client-rendered React SPA over a Backend-as-a-Service (Supabase)
 - **Primary Language:** JavaScript / JSX (ESM, no TypeScript)
-- **Architecture:** Layered SPA with **no API layer** — RLS + `figures_full` / `figures_card` views + RPCs are the contract
-- **Hosting:** Vercel (static SPA) + Supabase (Postgres / Auth / Storage / Edge Functions)
-- **Two product lines:** the public trick reference, and a **local-first judging suite** (training, scoring sheets, voice capture, competition courses)
+- **Architecture:** Layered SPA with **no API layer** — RLS + grants + `figures_full` / `figures_card` views + 21 RPCs are the contract
+- **Hosting:** Vercel (static SPA) + Supabase free plan (Postgres / Auth / Storage / 3 Edge Functions)
+- **Three product lines:** the public trick reference, the public competitions agenda, and a **local-first judging suite** (training, scoring sheets, voice capture, shared courses)
 
 ## Quick Reference
 
-- **Tech Stack:** React 19.2 · Vite 8 (rolldown) · react-router-dom 7.15 · Supabase JS 2.106 · CSS Modules · vite-plugin-pwa · @huggingface/transformers (dynamic import)
+- **Tech Stack:** React 19.2 · Vite 8 (rolldown) · react-router-dom 7.15 · Supabase JS 2.106 · CSS Modules ("papier" tokens) · vite-plugin-pwa · @huggingface/transformers (dynamic import)
 - **Entry Point:** `index.html` → `src/main.jsx` → `src/App.jsx`
 - **Data client:** `src/lib/supabase.js` (singleton; components query Supabase directly)
-- **Read models:** `figures_full` (detail) · `figures_card` (lists, home rows, offline voice catalogue) · **DB setup:** `scripts/wakeref_post_restore.sql`
-- **Domain engines (React-free):** `lib/compoGrids.js` (scoring /20) · `lib/judgeDiff.js` · `lib/competition/*` · `lib/voiceMatch.js` + `normalizeJib.js` + `whisperStt.js`
-- **Routes:** public (`/`, `/figures`, `/figures/:slug`, `/quiz`, `/compo`, `/compo-old`, `/judge`, `/judge/voix`, `/contact`, `/submit`, `/legal`, `/terms`, `/privacy`) · chromeless judging (`/composition-simple`, `/competition/:code`) · admin (`/admin/*`, auth-guarded, code-split)
-- **Checks:** `npm run lint` (ESLint 9) — the only automated one; no test runner
+- **Read models:** `figures_full` (detail) · `figures_card` (lists, home rows, offline voice catalogue) · **DB setup:** `scripts/wakeref_post_restore.sql` + `scripts/migrations/`
+- **Single renderings:** `components/VideoCards.jsx` (every video link, no embed) · `components/CompetitionRibbon.jsx` (every competition feed)
+- **Domain engines (React-free):** `lib/compoGrids.js` (scoring /20) · `lib/judgeDiff.js` · `lib/judge/*` · `lib/competitionDates.js` · `lib/voiceMatch.js` + `normalizeJib.js` + `whisperStt.js`
+- **Routes:** public (`/`, `/figures[/:slug]`, `/quiz`, `/competitions` + `/proposer` · `/federales` · `/circuit/:slug` · `/:idSlug`, `/composition[/:id]`, `/grille-composition-old`, `/entrainement-juge[/voix]`, `/contact`, `/submit`, `/legal`, `/terms`, `/privacy`) · chromeless judging (`/grille-composition`, `/juge[/:code]`) · admin (`/admin/*`, auth-guarded, French-only, code-split). Legacy `/compo*`, `/judge*`, `/competition*` are 404s.
+- **Checks:** `npm run lint` (ESLint 9, the only automated one) · `node scripts/test-page-routes.mjs` · `node scripts/test-normalize-jib.mjs`
 
 ## Generated Documentation
 
@@ -33,10 +34,13 @@
 
 ## Existing Documentation
 
-- [README.md](../README.md) — setup, Supabase init, Edge Functions, Vercel deploy (FR)
-- [CLAUDE.md](../CLAUDE.md) — AI working instructions for this repo
-- [_bmad-output/project-context.md](../_bmad-output/project-context.md) — condensed agent rules (stack pins, data-layer, security, domain gotchas)
-- `proto-assets/` — frozen prototypes & handoff docs (competition module, voice pipeline, design exploration)
+- [README.md](../README.md) — setup, Supabase init, doc map (FR)
+- [CLAUDE.md](../CLAUDE.md) — AI working instructions for this repo (normative)
+- [_bmad-output/project-context.md](../_bmad-output/project-context.md) — condensed agent rules (stack pins, data layer, security, domain gotchas)
+- [_bmad-output/BACKLOG.md](../_bmad-output/BACKLOG.md) — workstream status (source of truth) · [deferred-work.md](../_bmad-output/implementation-artifacts/deferred-work.md) — open technical debt from reviews
+- `_bmad-output/implementation-artifacts/spec-*.md` — delivered specs (competitions admin/public/submission, tour page, route rename, video cards, seated facets, most-viewed tricks)
+- `_bmad-output/brainstorming/brainstorming-session-2026-09-06-19-13.md` — frozen design of the competitions agenda
+- `proto-assets/` — frozen prototypes & handoff docs (competition module, voice pipeline, `DESIGN.md` for the "papier" direction)
 - `training/{tricks,jib}/README.md` — fine-tuning pipelines + model cards for the two house Whisper models
 - `scripts/jib-atoms.md` — source vocabulary of the jib composer
 
@@ -52,10 +56,10 @@ DB from scratch: run `scripts/wakeref_post_restore.sql` in the Supabase SQL Edit
 
 ## Notes & caveats
 
-- **No test runner** — `npm run lint` is the only automated check. It reports 9 errors / 7 warnings, **all inside the judging & competition module, which is still WIP** (accepted noise); everything outside it is clean. Other verification is manual.
-- **Schema is hand-managed** across `scripts/wakeref_post_restore.sql` (executable) and `scripts/wakeref_schema.sql` (reference dump); no migration tool. Both were in sync as of this scan.
-- **Build queries Supabase** for the sitemap, but **best-effort** — a DB outage no longer fails the build. `VITE_SUPABASE_*` are still baked into the client bundle (required for the app).
-- **`Permissions-Policy` in `vercel.json` must keep `microphone=(self)`** — an empty allowlist (`microphone=()`, as shipped until 2026-09-02) vetoes the microphone for the site itself and silently breaks both voice surfaces in production, while dev keeps working. See the [Deployment Guide](./deployment-guide.md).
-- **Judging state never reaches the server** — heats live in `localStorage`, the voice dataset in IndexedDB. Only the course (`parcours`) travels, by short code.
-- **Two grid implementations on purpose:** `lib/compoGrids.js` (app) and the self-contained `RAW_GRIDS` of `France2026.jsx` (official sheet). A rules change must be applied in both.
+- **No test runner** — lint reports 9 errors / 7 warnings, **all in the judging module (WIP, accepted)**; everything else is clean.
+- **Hand-managed schema** — live DB → migration (with its grants) → `post_restore` + `schema.sql`. Re-apply `security_invoker` after every `create view`.
+- **Edge Functions:** the two webhook-invoked ones check the `x-wakeref-hook` shared secret — **both DB webhooks must send that header**, or alerts stop (403). `send-contact` is browser-invoked: validated and escaped, but not rate-limited — see [Architecture → watch-items](./architecture.md#architectural-risks--watch-items).
+- **`Permissions-Policy` must keep `microphone=(self)`** — an empty allowlist silently breaks both voice surfaces in production while dev keeps working.
+- **Judging state never reaches the server** — heats in `localStorage`, the voice dataset in IndexedDB. Only the course (`parcours`) travels, by short code.
+- **Two grid implementations on purpose:** `lib/compoGrids.js` (app) and `France2026.jsx`'s `RAW_GRIDS` (official sheet).
 - Targets the Supabase **free plan** — avoid paid-only features.

@@ -1,8 +1,9 @@
 {
   "workflow_version": "1.2.0",
   "timestamps": {
-    "started": "2026-09-02T07:34:50Z",
-    "last_updated": "2026-09-02T07:46:33Z"
+    "started": "2026-09-30T10:10:48Z",
+    "last_updated": "2026-09-30T10:21:22Z",
+    "completed": "2026-09-30T10:21:22Z"
   },
   "mode": "full_rescan",
   "scan_level": "deep",
@@ -13,76 +14,88 @@
     {
       "step": "step_1",
       "status": "completed",
-      "timestamp": "2026-09-02T07:36:49Z",
-      "summary": "Classified as monolith, 1 part, project_type=web (single package.json, no workspace manifest; src/ SPA + supabase/functions Deno + scripts/ Node ESM)."
+      "timestamp": "2026-09-30T10:13:04Z",
+      "summary": "Re-classified as monolith, 1 part, project_type=web (unchanged since 2026-09-02): single package.json, src/ React SPA + supabase/functions (Deno, now 3 functions) + scripts/ Node ESM."
     },
     {
       "step": "step_2",
       "status": "completed",
-      "timestamp": "2026-09-02T07:36:49Z",
-      "summary": "Existing docs inventoried: README.md, CLAUDE.md, docs/*.md (9 files, generated 2026-06-13), _bmad-output/project-context.md, proto-assets/ (7 design/handoff docs), training/{jib,tricks}/README.md + model cards, scripts/jib-atoms.md."
+      "timestamp": "2026-09-30T10:13:04Z",
+      "summary": "Existing docs: docs/*.md (8, last updated 2026-09-02, stale on routes/paths), README.md, CLAUDE.md, _bmad-output/project-context.md + BACKLOG.md + deferred-work.md + 8 new specs (competitions, tour page, rename-routes, video cards), proto-assets/, training/*/README.md. User context: the 2026-09-07 review listed route/path drift in docs/ as the reason for this rescan."
     },
     {
       "step": "step_3",
       "status": "completed",
-      "timestamp": "2026-09-02T07:36:49Z",
-      "summary": "Stack: React 19.2 + Vite 8 (rolldown) + react-router-dom 7.15 + supabase-js 2.106 + @huggingface/transformers 4.2 (dynamic import) + jszip; ESLint 9 flat, no test runner; CSS Modules; vite-plugin-pwa autoUpdate."
+      "timestamp": "2026-09-30T10:13:04Z",
+      "summary": "Stack unchanged: React 19.2 + Vite 8 (rolldown) + react-router-dom 7.15 + supabase-js 2.106 + @huggingface/transformers 4.2 (dynamic import) + jszip; ESLint 9 flat (`eslint .`), no test runner; CSS Modules with the 'papier' design tokens in index.css."
     },
     {
       "step": "step_4",
       "status": "completed",
-      "timestamp": "2026-09-02T07:36:49Z",
-      "summary": "Deep scan of critical dirs: src/pages (26 pages incl. judge/competition/legal), src/components (17 + competition/CableMinimap), src/lib (18 modules incl. competition/* and voice stack), src/{hooks,contexts,data,i18n}, scripts/, supabase/functions/, .github/workflows/backup.yml. Mapped every .from()/.rpc()/storage call, all 15 RPC signatures, RLS policies and grants."
+      "timestamp": "2026-09-30T10:13:04Z",
+      "summary": "Deep scan over 38 commits since 2026-09-02: App.jsx routes (renamed FR routes, competitions group, 21 admin routes), post_restore.sql (16 tables, 25 callable RPCs, rate-limit triggers on 4 inboxes, storage listing admin-only, bucket 25 MB cap), migrations 0011-0026, every .from/.rpc/storage call per file, new lib/hooks/components (competitionDates, competitionAssets, pageViews, vuDuJour, videoSource, uploadLimits, compressImage, useInView, useTrack*, CompetitionRibbon, VideoCards, RemoteLogo), lib/competition→lib/judge rename, 3rd Edge Function, sitemap policy, lint 9 errors/7 warnings confined to judging files."
     },
     {
       "step": "step_5",
       "status": "completed",
-      "timestamp": "2026-09-02T07:46:33Z",
-      "summary": "Regenerated source-tree-analysis.md: full annotated tree incl. src/lib/competition/*, the voice stack, src/pages/competition/*, 6 new admin pages, training/ and proto-assets/; added the device-local data-flow block."
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Rewrote source-tree-analysis.md: lib/judge + pages/judge + components/judge (renamed from competition/), 7 new lib modules, 4 new hooks, CompetitionRibbon/VideoCards/RemoteLogo, competitions pages, 6 new admin pages, 3 Edge Functions, 2 new scripts; updated data-flow diagram."
     },
     {
       "step": "step_6",
       "status": "completed",
-      "timestamp": "2026-09-02T07:46:33Z",
-      "summary": "development-guide.md: added lint to the scripts table, a standalone-scripts table, a '7. Verifying a change' section and a 'Working on the voice stack' section; 7 new working conventions; removed the obsolete 'Known doc drift' section."
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Rewrote development-guide.md (lint 9e/7w now located in ParcoursSetup/AdminParcours/JudgeView/JudgeVoice/HeatTab + 2 legacy grids; new harness test-page-routes; hero-poster; 3rd Edge Function + WAKEREF_HOOK_SECRET webhook header; conventions for competitions, uploads, counted pages) and deployment-guide.md (no redirects, fonts/hero cache headers, storage hardening, migrations 0025/0026 to verify on live DB, tour/federal logos placed by hand)."
+    },
+    {
+      "step": "step_7",
+      "status": "completed",
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Skipped: single-part project, no integration architecture document needed."
     },
     {
       "step": "step_8",
       "status": "completed",
-      "timestamp": "2026-09-02T07:46:33Z",
-      "summary": "architecture.md rewritten: local-first judging tier, domain-engine table, voice pipeline, bundle strategy (rolldown + precache exclusions), authorization model incl. RPC-only tables, 6 risks."
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Rewrote architecture.md: 3 product lines, 'point don't host' decision, French routes, agenda + counters in data architecture, new React-free modules, storage/Edge Function authorization, 9 watch-items incl. two unguarded older Edge Functions (verified: no secret, unescaped HTML)."
     },
     {
       "step": "step_9",
       "status": "completed",
-      "timestamp": "2026-09-02T07:46:33Z",
-      "summary": "project-overview.md rewritten; data-models.md extended (figure_views, judge_runs, parcours, figures_card, sports[]/tips_*/aliases columns, approach axis, 2 triggers, 1 index, RLS); api-contracts.md extended (12 RPCs with security mode, access matrix, page->data map, device-local contracts section); component-inventory.md rewritten."
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Rewrote project-overview.md, data-models.md (16 tables, rate-limit table, audience counters, competitions family, storage layout verified against upload code), api-contracts.md (21 RPCs split public/admin, per-role access, page→data map verified by grep, Edge Function guard table, device-local keys incl. wakeref_*_vues) and component-inventory.md (papier design system section, VideoCards/CompetitionRibbon/RemoteLogo, competitions pages, new admin pages)."
     },
     {
       "step": "step_10",
       "status": "completed",
-      "timestamp": "2026-09-02T07:46:33Z",
-      "summary": "index.md regenerated as the AI retrieval entry point: quick reference, doc map, external docs (project-context, proto-assets, training, jib-atoms), 7 caveats."
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Rewrote index.md (routes, single renderings, checks, existing docs incl. BACKLOG/deferred-work/specs, caveats). No '(To be generated)' markers needed: all 8 docs exist."
     },
     {
       "step": "step_11",
       "status": "completed",
-      "timestamp": "2026-09-02T07:46:33Z",
-      "summary": "Validation: all internal doc links resolve; every backticked repo path cited in docs/ + CLAUDE.md exists (fixed one dead reference to scripts/seed-seated-figures.sql); no stale React 18 / 'no linter' / '12 categories' claims remain. Also corrected CLAUDE.md (grids moved to lib/compoGrids.js, context hooks in -context.js, 14 categories, 3 new tables + 2 views, new Judging modules section)."
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Validation: grep for stale routes/paths across docs (only false positives on lib/judge/), no incomplete markers, all relative links resolve. Checklist deviations: scan level not offered (deep chosen, matching previous run); state file updated per phase rather than per document."
+    },
+    {
+      "step": "step_12",
+      "status": "completed",
+      "timestamp": "2026-09-30T10:21:22Z",
+      "summary": "Workflow complete. Nothing committed."
     }
   ],
-  "current_step": "complete",
+  "current_step": "completed",
   "findings": {
-    "project_classification": "monolith / web SPA, no API layer, Supabase BaaS",
-    "technology_stack": "React 19.2 on Vite 8 (rolldown), Supabase JS 2.106, CSS Modules, PWA",
-    "new_since_2026_06_13": "judge module (/judge training + /judge/voix voice lab), competition module (/competition/:code + admin CompetitionSetup, parcours table), legal pages + Footer, figures_card view, figure_views + track_figure_view, compo grids extracted to src/lib/compoGrids.js, RunSaisie shared component, France2026 sheet",
-    "open_issues": [
-      "npm run lint: 9 errors / 7 warnings, all confined to the judging & competition module (admin/CompetitionSetup.jsx 6e, JudgeVoice 1e/2w, admin/AdminCompetitions 1e/1w, competition/CompetitionView 1e, competition/HeatTab 2w, CompositionSimple 1w, France2026 1w). Owner states the module is still under development, so this is accepted WIP noise, documented rather than fixed. Fixed during this pass (outside that scope): FigureDetail.jsx:64 (lazy initial state), admin/FigureForm.jsx (genSlug hoisted to module scope \u2014 was a latent TDZ), admin/AdminVideos.jsx (prefill moved into load(), load wrapped in useCallback), admin/AdminDashboard.jsx:81 (escaped apostrophe), lib/normalizeJib.js:238 (useless escape). Also removed the empty stray directory 'src/{components,pages,...}/'."
+    "project_classification": "monolith, 1 part, web (React SPA over Supabase BaaS)",
+    "project_types": [
+      {
+        "part_id": "main",
+        "project_type_id": "web",
+        "display_name": "Web application"
+      }
     ],
-    "resolved_during_pass": [
-      "vercel.json Permissions-Policy: microphone=() -> microphone=(self). The empty allowlist vetoed getUserMedia for the site itself, breaking /judge/voix and the competition Run tab dictation in production only (dev does not apply vercel.json). camera and geolocation remain closed. Documented in deployment-guide.md, index.md and project-context.md as a rule not to revert.",
-      "_bmad-output/project-context.md regenerated 2026-09-02 via bmad-generate-project-context: 76 rules across 8 sections (was 48 across 5), incl. a new judging_modules section; stale claims removed (sport enum, React 18 note, single read view)."
-    ]
+    "technology_stack": "React 19.2 / Vite 8 / Supabase",
+    "summary": "16 tables, 2 views, 21 callable RPCs (8 security definer), 3 Edge Functions, 19 public + 21 admin + 3 chromeless routes"
   },
   "outputs_generated": [
     "project-scan-report.json",
@@ -94,24 +107,7 @@
     "api-contracts.md",
     "component-inventory.md",
     "development-guide.md",
-    "deployment-guide.md",
-    "../CLAUDE.md (corrections)"
+    "deployment-guide.md"
   ],
-  "resume_instructions": "Workflow complete \u2014 nothing to resume.",
-  "repository_type": "monolith",
-  "project_parts": [
-    {
-      "part_id": "root",
-      "root_path": "/Users/wushu/ws/perso/wakeref",
-      "project_type_id": "web",
-      "display_name": "WakeRef SPA (React 19 + Vite 8 over Supabase)"
-    }
-  ],
-  "project_types": [
-    {
-      "part_id": "root",
-      "project_type_id": "web",
-      "display_name": "Web Application"
-    }
-  ]
+  "resume_instructions": "Completed — nothing to resume."
 }

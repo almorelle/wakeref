@@ -1,6 +1,6 @@
 # Fine-tuning du modèle de reconnaissance vocale — **passes de JIB**
 
-Pipeline **distinct** de celui des tricks (`../README.md`). Ici on entraîne un
+Pipeline **distinct** de celui des tricks ([`../tricks/README.md`](../tricks/README.md)). Ici on entraîne un
 Whisper à **transcrire une passe de jib entière** — une séquence compositionnelle
 d'atomes (structure + approche + rotation + slide + grab + trick) — et non à
 reconnaître un trick isolé.

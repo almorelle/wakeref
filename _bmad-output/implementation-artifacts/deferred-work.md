@@ -21,14 +21,14 @@ et le suivi de chantier est dans `../BACKLOG.md`. Les points restés ouverts au 
 de ces lots sont listés dans les sections ci-dessous, chacune sous sa revue.
 
 ## from spec-rename-routes (review 2026-09-07)
-- **Route-name drift in the deeper docs.** `docs/component-inventory.md:94-97`, `docs/api-contracts.md:107`, `docs/source-tree-analysis.md:71-92`, `docs/architecture.md:142`, `docs/development-guide.md:92-103` and `README.md:43` still name the old routes. `CLAUDE.md` and `project-context.md` were fixed in the change itself (they are the normative agent files); these are the "deeper docs" project-context tells agents to cross-reference. Cheapest fix is a `bmad-document-project` rescan rather than hand-editing six files.
+- ~~**Route-name drift in the deeper docs.**~~ — **traité le 2026-09-30** par un rescan complet `bmad-document-project` (deep) : les huit fichiers de `docs/` décrivent les routes françaises, `lib/judge/`, `pages/judge/`, l'agenda, les compteurs d'audience et les trois Edge Functions. `README.md` était déjà à jour.
 - ~~**`/grille-composition-old` is an indexable near-duplicate of `/grille-composition`.**~~ — **traité le 2026-09-13** : `<SEO noindex>` sur `CompositionSimple`, et `AdminSpecial` le dit.
 - ~~**`CompetitionView.jsx:43` does not encode the parcours code.**~~ — **traité le 2026-09-13** : `encodeURIComponent` dans `JudgeView.jsx`.
 - ~~**Lot A file naming.**~~ — **traité le 2026-09-13** : le module de jugement vit dans `pages/judge/`, `lib/judge/`, `components/judge/` ; `CompetitionView` → `JudgeView`, `useCompetitionVoice` → `useJudgeVoice`. Clé `wakeref_heat_<code>` inchangée. Les docs de `docs/` gardent les anciens chemins (même rescan que ci-dessus).
 - ~~**The legacy redirects have no removal date.**~~ — **retirées le 2026-09-13** (`vercel.json` et `App.jsx`), décision du propriétaire : les anciens chemins sont des 404.
 
 ## from spec-competitions-admin (review 2026-09-07)
-- ~~**Le logo d'une compétition non publiée est servi par URL.**~~ — **traité le 2026-09-13**, et c'était pire que noté : la policy SELECT de `storage.objects` était ouverte à anon, donc `list('competitions')` avec la clé anon rendait le nom de chaque fichier (38 constatés), brouillons compris. Migration `0025-storage-list-admin-only.sql` (listing réservé à l'admin ; les URL publiques restent servies) + noms de fichiers en UUID dans `CompetitionForm`. **À appliquer sur la base live.** Reste vrai : qui a l'URL exacte a le fichier — nature d'un bucket public.
+- ~~**Le logo d'une compétition non publiée est servi par URL.**~~ — **traité le 2026-09-13**, et c'était pire que noté : la policy SELECT de `storage.objects` était ouverte à anon, donc `list('competitions')` avec la clé anon rendait le nom de chaque fichier (38 constatés), brouillons compris. Migration `0025-storage-list-admin-only.sql` (listing réservé à l'admin ; les URL publiques restent servies) + noms de fichiers en UUID dans `CompetitionForm`. Appliquée sur la base live (vérifié le 2026-09-30). Reste vrai : qui a l'URL exacte a le fichier — nature d'un bucket public.
 - **Remplacement des vidéos en delete-puis-insert, sans transaction.** Le formulaire valide désormais longueur et schéma avant d'y toucher, ce qui supprime la cause connue de rejet, mais une coupure réseau entre les deux instructions laisse la table enfant vide. Le fix propre est une RPC `security definer` qui fait les deux dans une transaction ; pas rentable tant qu'un seul admin saisit.
 - ~~**Upload du logo sans plafond de taille**~~ — **traité le 2026-09-09** : `src/lib/uploadLimits.js` (25 Mo vidéo, 5 Mo image) branché sur `AdminVideos`, `JudgeRunForm` et `CompetitionForm`, plus `file_size_limit` sur le bucket (`scripts/migrations/0020-bucket-file-size.sql`). **Reste ouvert : la vérification du type RÉEL du fichier.** Rien ne lit les octets d'en-tête — un `.mp4` renommé depuis un `.exe` est accepté. Le bucket est public, donc c'est un vecteur de distribution ; l'écriture y est réservée à l'admin authentifié, ce qui borne le risque à une erreur de manipulation.
 - ~~**Toast de succès perdu à la navigation.**~~ — **traité le 2026-09-13** : un seul `useToast` dans `AdminLayout`, transmis aux pages par `useOutletContext()` ; le layout ne se démonte pas, le toast survit au `navigate()`.
@@ -50,7 +50,7 @@ de ces lots sont listés dans les sections ci-dessous, chacune sous sa revue.
 
 ## ~~Boîtes publiques sans plafond (antérieur au lot C)~~ — traité le 2026-09-13
 
-Migration `0026-submissions-takedowns-rate-limit.sql` : même trigger que `competition_submissions` (10/min, 60/jour, PT429) sur `video_submissions` et `takedown_requests`, grants anon par colonne, et les deux formulaires affichent enfin l'échec (la modale de retrait annonçait « envoyée » sans rien vérifier). **À appliquer sur la base live.** Reste vrai ci-dessous : le plafond est global. Contexte d'origine :
+Migration `0026-submissions-takedowns-rate-limit.sql` : même trigger que `competition_submissions` (10/min, 60/jour, PT429) sur `video_submissions` et `takedown_requests`, grants anon par colonne, et les deux formulaires affichent enfin l'échec (la modale de retrait annonçait « envoyée » sans rien vérifier). Appliquée sur la base live (vérifié le 2026-09-30). Reste vrai ci-dessous : le plafond est global. Contexte d'origine :
 
 `video_submissions` et `takedown_requests` acceptent des insertions anonymes sans
 limitation de débit, et la première déclenche un e-mail à chaque ligne. Le
@@ -94,3 +94,18 @@ reproduisent pas le motif : ils passent par `src/lib/vuDuJour.js`, qui tient la
 journée entière dans **une** clé par compteur, remplacée au premier passage du
 lendemain. Brancher `FigureDetail` sur ce même helper est l'essentiel du
 correctif, si un jour il en faut un.
+
+## `send-contact` sans plafond de débit (2026-09-30)
+
+Depuis le durcissement du 2026-09-30, la fonction valide, borne et échappe ce
+qu'elle reçoit, mais elle est appelée depuis le navigateur : aucun secret ne
+peut la protéger, et elle ne garde aucune trace. Quiconque a la clé anon
+(publique) peut donc envoyer autant de messages bien formés qu'il veut vers
+`NOTIFY_EMAIL`. Impact borné : le courriel ne part que chez l'admin.
+
+Un vrai plafond demande un état côté serveur. La piste naturelle est le patron
+des autres boîtes (table plafonnée par trigger + webhook + secret), mais la
+politique de confidentialité promet que les messages de contact sont « transmis
+par courriel à l'éditeur, puis supprimés » : stocker le message en table
+imposerait de réécrire ce passage (`src/pages/Legal.jsx`). Décision du
+propriétaire, pas un correctif technique.

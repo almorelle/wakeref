@@ -1,18 +1,17 @@
 # Development Guide — WakeRef
 
-> Generated: 2026-06-11 · Updated: 2026-09-02 (full rescan) · Deep Scan
+> Generated: 2026-06-11 · Updated: 2026-09-30 (full rescan / deep)
 
 ## Prerequisites
 
-- **Node.js** ≥ 20 recommended (Vite 8 + React 19 toolchain; ESM project — `"type": "module"`).
-- **npm** (a `package-lock.json` is committed).
-- A **Supabase** project (PostgreSQL + Auth + Storage).
-- Optional, for DB/email work: **psql** (PostgreSQL 17 client) and the **Supabase CLI** (`npx supabase`).
+- **Node.js** ≥ 20 (Vite 8 + React 19; ESM project — `"type": "module"`). Node 22 LTS or later recommended.
+- **npm** (`package-lock.json` is committed).
+- A **Supabase** project (PostgreSQL + Auth + Storage), free plan is enough.
+- Optional: **psql** (PostgreSQL 17 client) for restores, the **Supabase CLI** (`npx supabase`) for Edge Functions, **ffmpeg** for `scripts/hero-poster.mjs`.
 
 ## 1. Install
 
 ```bash
-cd wakeref
 npm install
 ```
 
@@ -22,124 +21,105 @@ npm install
 cp .env.example .env.local
 ```
 
-Fill `.env.local` (values from Supabase Dashboard → Settings → API Keys):
-
 ```
 VITE_SUPABASE_URL=https://<project-id>.supabase.co
 VITE_SUPABASE_ANON_KEY=sb_publishable_xxxxxxxx
 ```
 
-Only `VITE_`-prefixed vars are exposed to the client (Vite convention). `src/lib/supabase.js` throws at startup if either is missing. The anon key is safe to ship — data access is gated by RLS, not by key secrecy.
+Values from Supabase Dashboard → Settings → API Keys. Only `VITE_`-prefixed vars reach the client; `src/lib/supabase.js` throws at startup if either is missing. The anon key is public by design — access is gated by RLS and grants, not by key secrecy. Node scripts that need the DB load `.env.local` through `dotenv`.
 
 ## 3. Database setup
 
-No migration framework — schema lives in SQL files run against Supabase.
+No migration framework — the schema lives in SQL files run against Supabase.
 
-**From scratch:** in the Supabase **SQL Editor**, run `scripts/wakeref_post_restore.sql`. It creates extensions, functions, the `figures_full` and `figures_card` views, RLS policies, grants, triggers, indexes, and the `videos` Storage bucket. Then create the admin user manually (step 4). One-off changes applied by hand live in `scripts/migrations/`; `scripts/competition_parcours.sql` carries the competition module's table + RPC + policies.
+**From scratch:** run `scripts/wakeref_post_restore.sql` in the Supabase **SQL Editor**. It creates the extension, functions, both views, all 16 tables' policies and grants, triggers, indexes, the `page_routes` seed and the `videos` bucket (25 MB cap). Then create the admin user (step 4).
 
 **Restore from a backup:**
 ```bash
 psql "$SUPABASE_DB_URL" < backup_YYYY-MM-DD.sql
 psql "$SUPABASE_DB_URL" < scripts/wakeref_post_restore.sql
 ```
-(`wakeref_schema.sql` is a reference dump only — do not execute it.)
+
+`scripts/wakeref_schema.sql` is a reference dump only — never execute it. `scripts/competition_parcours.sql` carries the `parcours` table + RPC (also mirrored in `post_restore`). `scripts/migrations/0001…0026` trace every change applied by hand to the live DB — **the live DB is the source of truth**, `post_restore` its reconstruction.
 
 ## 4. Admin account
 
-There is no public sign-up. Create the single admin in Supabase → **Authentication → Users → Add user** (email + password). This account is the only one that can mutate figures/videos (enforced by the `authenticated`-role RLS policies).
+No public sign-up. Create the single admin in Supabase → **Authentication → Users → Add user**. It is the only account that can mutate content (the `authenticated`-role policies).
 
-## 5. Run
+## 5. Run, build, preview
 
 ```bash
 npm run dev      # http://localhost:5173
+npm run build    # node scripts/generate-sitemap.js && vite build → dist/
+npm run preview  # serve the production build
+npm run lint     # eslint . (flat config: src/ as browser+React, scripts/ + *.config.js as Node)
 ```
 
-## 6. Build & preview
+`npm run build` first runs `scripts/generate-sitemap.js`, which queries Supabase for published figures, categories, competitions and tours and writes `public/sitemap.xml`. It is **best-effort**: an unreachable DB or missing env vars log a warning and the build proceeds (keeping the previous sitemap). Each query carries an explicit `.limit(MAX_ROWS)` and warns when the cap is reached — PostgREST would otherwise truncate silently. Which routes are deliberately left out of the sitemap, and why, is documented at the top of the script.
 
-```bash
-npm run build    # node scripts/generate-sitemap.js && vite build  →  dist/
-npm run preview  # serve the production build locally
-```
-
-> `npm run build` first runs `scripts/generate-sitemap.js`, which queries your Supabase project (using `.env.local`) for published figure slugs + categories and writes `public/sitemap.xml`. This step is **best-effort**: if Supabase is unreachable or env vars are missing, it warns and the build still proceeds (keeping the previous sitemap, or writing a static-only one). The `VITE_SUPABASE_*` vars are still baked into the client bundle, so they're required for the app itself.
+> `vercel.json` headers (notably `Permissions-Policy: microphone=(self)`) are **not applied by `npm run dev`**. A voice feature that works locally can still be blocked in production by a header — see the Deployment Guide.
 
 ## Scripts reference
 
-| Command | What it does |
-|---------|--------------|
-| `npm run dev` | Vite dev server at `:5173` |
-| `npm run build` | Generate sitemap, then `vite build` → `dist/` |
-| `npm run preview` | Preview the production build |
-| `npm run lint` | ESLint 9 flat config (`eslint.config.js`) over `src/`, `scripts/`, `*.config.js` |
-
-Standalone Node scripts (run with `node`, they load `.env.local` via `dotenv` when they need the DB):
-
 | Script | What it does |
 |--------|--------------|
-| `scripts/generate-sitemap.js` | Called by `npm run build`; best-effort sitemap generation |
-| `scripts/gen-aliases.mjs` | Generates spoken aliases for figures (feeds `figures.aliases`, used by the voice matcher) |
-| `scripts/test-normalize-jib.mjs` | Manual harness for the jib composer — run it after touching `normalizeJib.js` |
-| `scripts/download-videos.mjs` | Bulk-exports videos from Storage into `videos-export/` |
+| `scripts/generate-sitemap.js` | Called by `npm run build`; best-effort sitemap |
+| `scripts/test-page-routes.mjs` | Fails when `src/lib/pageViews.js` and the SQL `page_routes` seed drift — run it after touching either |
+| `scripts/test-normalize-jib.mjs` | Harness for the jib composer — run it after touching `lib/normalizeJib.js` |
+| `scripts/gen-aliases.mjs` | Generates spoken aliases for figures (`figures.aliases`, voice matcher) |
+| `scripts/hero-poster.mjs` | Regenerates `public/hero-poster.jpg` from the first cover clip — run it whenever `HERO_FIRST` changes in `src/data/heroClips.js` (needs ffmpeg) |
+| `scripts/download-videos.mjs` | Bulk-exports videos from Storage |
 
-There is **no test runner** configured. "Verification" today means `npm run lint` plus running the app and exercising flows manually. The lint config layers `js.configs.recommended` + `eslint-plugin-react` (flat, `jsx-runtime` — React 19 needs no `import React`) + `react-hooks` + `react-refresh`; unused vars are a warning, `react/prop-types` is off (plain JS project).
+## 6. Verifying a change
 
-## 7. Verifying a change
+There is **no test runner**. Verification is:
 
-There is no test runner, so verification is:
-
-1. `npm run lint` — must end at **0 errors / 0 warnings**. The `react-hooks` rules are the strict React-Compiler set: no `setState` synchronously inside a `useEffect` body, no component declared during render (hoist it to module scope), no ref `.current` access during render.
-   *Current state: 9 errors / 7 warnings, **all of them inside the judging & competition
-   module, which is still under active development** — `admin/CompetitionSetup.jsx` (6),
-   `JudgeVoice.jsx`, `admin/AdminCompetitions.jsx`, `competition/CompetitionView.jsx`,
-   plus warnings in `competition/HeatTab.jsx`, `CompositionSimple.jsx` and `France2026.jsx`.
-   This is accepted WIP noise, not debt: the code isn't settled yet, so it is deliberately
-   left alone rather than churned. **Everything outside that module is clean — keep it that
-   way**, and clear the module's own warnings when its design stabilises.*
-   *Two patterns dominate there and are worth solving on purpose rather than silencing:*
-   - *`react-hooks/set-state-in-effect` — the "reset state when a prop changes" shape
-     (`setLoading(true); setNotFound(false); …` at the top of an effect). Moving those lines
-     into the async IIFE below silences the rule without changing anything: the real fixes are
-     re-keying the component (`<CompetitionView key={code}/>`) or deriving the flag from state.*
-   - *`react-hooks/immutability` — `admin/CompetitionSetup.jsx:238` reassigns `pseen` during
-     render to find the first pulley; computing it before the `.map()` removes the mutation.*
-
-2. `npm run dev` and exercise the flow. Prefer this over a full build.
-3. For DB-visible changes, check the page **as `anon`** (private window), not only as the logged-in admin — RLS hides unpublished figures and takedown videos.
-4. Jib composer changes: `node scripts/test-normalize-jib.mjs`.
+1. **`npm run lint`.** Current state: **9 errors / 7 warnings, all inside the judging module and its legacy siblings** — `admin/ParcoursSetup.jsx` (5 errors), `admin/AdminParcours.jsx`, `judge/JudgeView.jsx`, `JudgeVoice.jsx`, plus warnings in `judge/HeatTab.jsx`, `CompositionSimple.jsx`, `France2026.jsx`. That module is still WIP and the noise is accepted; **everything else is clean — keep it that way.** Two patterns dominate and are worth fixing on purpose rather than silencing:
+   - `react-hooks/set-state-in-effect` — the "reset state when a prop changes" shape. Moving the `setState` into the async IIFE silences the rule without fixing anything; the real fixes are re-keying the component (`<JudgeView key={code}/>`) or deriving the flag.
+   - `react-hooks/immutability` — `ParcoursSetup.jsx` reassigns a variable during render to find the first pulley; computing it before the `.map()` removes the mutation.
+2. **`npm run dev`** and exercise the flow.
+3. For DB-visible changes, check the page **as `anon`** (private window) — RLS hides unpublished figures and competitions, takedown videos, and every counter table.
+4. Domain harnesses as relevant: `node scripts/test-normalize-jib.mjs`, `node scripts/test-page-routes.mjs`.
+5. Scoring grids: after renaming a figure slug, check the console — the dev-only `SCORING_SLUGS` guard in `Compo` warns when a referenced slug is missing.
 
 ## Working on the voice stack
 
-The two house models are published on Hugging Face and loaded at runtime — nothing to install locally:
+The two house models are published on Hugging Face and loaded at runtime:
 
-- `almorelle/whisper-wakeref-onnx` — isolated tricks (whisper-base, fp32), used with vocabulary bias.
-- `almorelle/whisper-wakeref-jib-onnx` — jib passes (whisper-small, q8), used without bias, then normalized by `normalizeJib`.
+- `almorelle/whisper-wakeref-onnx` — isolated tricks (whisper-base, fp32), **with** vocabulary bias.
+- `almorelle/whisper-wakeref-jib-onnx` — jib passes (whisper-small, q8), **without** bias, then `normalizeJib`.
 
-`/judge/voix` is the lab: compare engines (Web Speech vs local Whisper base/small/large-v3-turbo vs the house models), then record (clip, confirmed label) pairs into IndexedDB and export them as an audiofolder `.zip`. The fine-tuning pipelines and model cards live in `training/tricks/` and `training/jib/` — see their READMEs before retraining. First local transcription downloads the model from the HF CDN; it is cached by the browser afterwards, and a pass on the small model takes ~8–15 s, which is why the competition Run tab queues transcription in the background instead of blocking the judge.
+`/entrainement-juge/voix` is the lab: compare engines, record (clip, confirmed label) pairs into IndexedDB, export an audiofolder `.zip`. Pipelines and model cards: `training/tricks/` and `training/jib/`. The first transcription downloads the model from the HF CDN (then browser-cached); a pass on the small model takes ~8–15 s, which is why `lib/judge/voice.js` queues transcription in the background — **never make the judge wait on the model**. `@huggingface/transformers` must stay a **dynamic import**, and its chunk plus `.wasm`/`ort-*` must stay in `workbox.globIgnores`.
 
 ## Edge Functions (email)
 
-Optional locally; deployed to Supabase. See also `README.md`.
-
 ```bash
-npx supabase functions deploy notify-video-submission --project-ref <ref>
 npx supabase functions deploy send-contact --project-ref <ref>
-npx supabase secrets set RESEND_API_KEY=re_... NOTIFY_EMAIL=you@example.com --project-ref <ref>
+npx supabase functions deploy notify-video-submission --project-ref <ref>
+npx supabase functions deploy notify-competition-submission --project-ref <ref>
+npx supabase secrets set RESEND_API_KEY=re_... NOTIFY_EMAIL=you@example.com WAKEREF_HOOK_SECRET=<random> --project-ref <ref>
 ```
 
-Then create a **Database Webhook** (Dashboard → Database → Webhooks): table `video_submissions`, event `INSERT`, type *Supabase Edge Functions*, function `notify-video-submission`.
+Then two **Database Webhooks** (Dashboard → Database → Webhooks), type *Supabase Edge Functions*, event `INSERT`:
+- `video_submissions` → `notify-video-submission`;
+- `competition_submissions` → `notify-competition-submission`.
+
+**Both webhooks must send the HTTP header `x-wakeref-hook: <WAKEREF_HOOK_SECRET>`** — without it the function answers 403 and no mail is sent.
 
 ## Working conventions
 
-- **Components:** one per file + co-located `*.module.css`. Reuse the global design system in `src/index.css` (CSS variables, `.btn-icon`, `.spinner`, theming via `[data-theme]`).
-- **Icons:** add to the name map in `src/components/Icon.jsx`; don't import `@tabler/icons-react` directly elsewhere.
-- **i18n:** every new UI string goes into both `fr` and `en` in `src/i18n/translations.js`. New DB text fields come as `field` (FR) + `field_en` (EN); read them with `useLocalizedField()`.
-- **Data access:** always go through the singleton `src/lib/supabase.js`. There is no API layer — components query Supabase directly. Prefer the `figures_full` view for reads; prefer RPCs for anything that must not be a raw table query.
-- **Schema changes:** apply in Supabase, then mirror into `scripts/wakeref_post_restore.sql` and `scripts/wakeref_schema.sql`; keep `src/data/categories.js` / `contexts.js` in sync. Update `CLAUDE.md` if architecture-level facts change.
-- **Switch groups & takedowns:** when touching figures/videos, remember videos are shared across a switch group (`coalesce(switch_of, id)`) and that `takedown_requested = true` hides a video from all public reads.
-- **Domain logic stays out of components.** Scoring (`lib/compoGrids.js`), diffing (`lib/judgeDiff.js`), the course/run models (`lib/competition/*`) and the voice pipeline (`lib/voiceMatch.js`, `normalizeJib.js`, `whisperStt.js`) are React-free modules. `compoGrids.js` in particular must stay React-free — it is imported by both `Compo` and `RunSaisie`, and a React import there would create a cycle.
-- **Adding a scoring grid** = one entry in `GRIDS` (`lib/compoGrids.js`) + its translations. Scoring is **binary** (no degree thresholds) and normalized to **/20**, so grids stay comparable.
-- **Slugs referenced by grids** live in `SCORING_SLUGS`. Slugs are editable in admin, so a rename silently breaks a scoring item — a dev-only guard warns when a referenced slug is missing from `figures`. Check the console after renaming anything.
-- **Adding a jib trick to the voice composer** = a line in the `VOCAB` of `lib/normalizeJib.js` (sourced from `scripts/jib-atoms.md`), never a new regex. Verify with `node scripts/test-normalize-jib.mjs`.
-- **Never precache the STT stack.** `@huggingface/transformers` must stay a dynamic import, and its chunk / `.wasm` / `ort-*` assets must stay in `workbox.globIgnores` — a regular visitor must never download tens of MB for a judge-only tool.
-- **Approach axis is discipline-dependent**: `hs`/`ts` standing, `regular`/`fakie` seated. There is no DB CHECK — add any new value in both `admin/FigureForm.jsx` and `FigureDetail.jsx`.
-- **Judging state is device-local.** Heats live in `localStorage['wakeref_heat_<code>']` and the voice dataset in IndexedDB; renaming a key discards a judge's work in progress.
+- **Scope is cable-only.** Wakeboard, wakeskate and seated all target cable riding; never introduce boat/wave vocabulary ("wake-to-wake", "transfert", "passages de vague"). The cable words are kickers / modules / features / poulies.
+- **Components:** one per file + co-located `*.module.css`; tokens from `src/index.css` ("papier": ink + magenta, accent shade scale for families, state colors kept for feedback). Icons through `Icon.jsx`.
+- **i18n:** new public strings in both `fr` and `en` of `translations.js`; new DB text as `field` + `field_en`, read with `useLocalizedField()`. Admin and judging surfaces are French-only — plain literals there.
+- **Data access:** always through `src/lib/supabase.js`, no API layer. Explicit column lists on public reads (a column added later must not reach the browser by default). Prefer RPCs over raw table queries for anything counted, rate-limited or restricted.
+- **Schema changes:** migration file (with its grants) → apply on the live DB → mirror into `post_restore` + `schema.sql` → re-apply `security_invoker` after any `create view`. Update `CLAUDE.md` if an architecture-level fact changes.
+- **Uploads:** every upload form calls `refusSiTropLourd()`; replace a Storage file with `remove` + `upload`, never `upsert`; Instagram thumbnails go through `VideoThumbField` + `compressImage`.
+- **Videos:** render through `VideoCards`; no embedded player — only WakeRef-hosted uploads play in place.
+- **Competitions:** no status, no discipline, no `_en` columns; a tour is derived from `tour_name`'s slug (logo, page), never an entity; never display the Dec-31 artefact of a year-only date (`formatCompetitionDate`).
+- **Counted pages:** a new counted public page = a line in `src/lib/pageViews.js` + a row in the `page_routes` seed and on the live DB; `node scripts/test-page-routes.mjs` must pass. A new unlinked public page = a line in `admin/AdminSpecial.jsx`.
+- **Switch groups & takedowns:** videos and prerequisites are shared across `coalesce(switch_of, id)`; `built_on_id` must target a base, never a switch; `takedown_requested = true` hides a video everywhere.
+- **Domain logic stays out of components.** `compoGrids.js` must stay React-free (imported by `Compo` and `RunSaisie`). Adding a grid = one `GRIDS` entry + translations; scoring is binary and normalized to /20. `France2026.jsx` keeps its own grids on purpose.
+- **Jib vocabulary:** a new jib trick = a `VOCAB` line in `lib/normalizeJib.js` (from `scripts/jib-atoms.md`), never a regex.
+- **Approach axis:** `hs`/`ts` standing, `regular`/`fakie` seated; no DB CHECK — add a value in both `admin/FigureForm.jsx` and `FigureDetail.jsx`.
+- **Judging state is device-local.** Heats in `wakeref_heat_<code>`, the voice dataset in IndexedDB; renaming a key discards a judge's work. Don't add multi-judge sync assumptions.
+- **Git:** changes stay in the working tree; the owner commits and pushes.

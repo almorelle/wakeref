@@ -1,147 +1,148 @@
 # Architecture — WakeRef
 
-> Generated: 2026-06-11 · Updated: 2026-09-02 (full rescan) · Type: `web` · Repository: **monolith**
+> Generated: 2026-06-11 · Updated: 2026-09-30 (full rescan / deep) · Type: `web` · Repository: **monolith**
 
 ## Executive summary
 
-**WakeRef** is a cable wakeboard / wakeskate / seated tricks reference **and a set of judging tools** — an installable PWA. It is a **client-rendered React SPA** with **no backend of its own**: the browser talks directly to **Supabase** (PostgreSQL + Auth + Storage + Edge Functions). All business logic and authorization live in the database (Row-Level Security, denormalizing views, RPC functions, triggers) plus two Deno Edge Functions for transactional email. The app is bilingual (FR default / EN), themeable (dark/light), and deployed as a static bundle on Vercel.
+**WakeRef** is a cable wakeboard / wakeskate / seated **tricks reference**, a public **agenda of cable competitions**, and a set of **judging tools** — one installable PWA. It is a **client-rendered React SPA** with **no backend of its own**: the browser talks directly to **Supabase** (PostgreSQL + Auth + Storage + Edge Functions). Business logic and authorization live in the database (RLS, grants, denormalizing views, RPCs, triggers) plus three Deno Edge Functions for transactional email. The public app is bilingual (FR default / EN) and themeable (paper / night edition); it deploys as a static bundle on Vercel.
 
-Two decisions define the shape:
+Three decisions define the shape:
 
-1. **Thick database, thin client, no API layer.** The deploy artifact stays a static `dist/`; correctness and security are pushed into Postgres. **RLS policies + the `figures_full` / `figures_card` views + RPCs are the de-facto API contract.**
-2. **The judging tools are local-first.** Heat state, run capture, speech models and the training dataset never leave the judge's device (`localStorage`, IndexedDB, in-memory). Only the **parcours** (course definition) travels, via a short code and a `security definer` RPC. There is no multi-judge sync and no server-side scoring.
+1. **Thick database, thin client, no API layer.** The deploy artifact stays a static `dist/`; correctness and security are pushed into Postgres. **RLS + grants + the `figures_full` / `figures_card` views + 21 RPCs are the de-facto API contract.**
+2. **The judging tools are local-first.** Heat state, run capture, speech models and the training dataset never leave the judge's device. Only the **parcours** (course) travels, via a short code and a `security definer` RPC. No multi-judge sync, no server-side scoring.
+3. **Point, don't host.** Videos render as outbound thumbnails — no embedded player anywhere; only files WakeRef hosts itself play in place. Traffic goes to the author who agreed to be referenced.
 
 ## Technology stack
 
 | Category | Technology | Version | Role |
 |----------|-----------|---------|------|
-| Language | JavaScript (ESM, JSX) | — | `"type": "module"`; no TypeScript (only `@types/*` dev deps) |
+| Language | JavaScript (ESM, JSX) | — | `"type": "module"`; no TypeScript |
 | UI | React | ^19.2 | Function components + hooks |
 | Routing | react-router-dom | ^7.15 | SPA routing, `lazy()` code-splitting |
-| Build | Vite | ^8.0 | Dev server + bundler — **rolldown** (`build.rolldownOptions`, not `rollupOptions`) |
-| | @vitejs/plugin-react | ^6.0 | React fast refresh / JSX |
-| PWA | vite-plugin-pwa | ^1.3 | Service worker (autoUpdate), web manifest, selective precache |
-| Backend (BaaS) | Supabase (@supabase/supabase-js) | ^2.106 | Postgres, Auth, Storage, Edge Functions |
+| Build | Vite | ^8.0 | **rolldown** (`build.rolldownOptions`, not `rollupOptions`) |
+| | @vitejs/plugin-react | ^6.0 | fast refresh / JSX |
+| PWA | vite-plugin-pwa | ^1.3 | autoUpdate SW, manifest, selective precache |
+| Backend (BaaS) | @supabase/supabase-js | ^2.106 | Postgres, Auth, Storage, Edge Functions |
 | Speech-to-text | @huggingface/transformers | ^4.2 | Whisper ONNX in-browser; **dynamic import only** |
-| Packaging | jszip | ^3.10 | Voice-dataset export (audiofolder `.zip`) |
-| Icons | @tabler/icons-react | ^3.44 | via central `Icon` wrapper |
-| Analytics | @vercel/analytics, @vercel/speed-insights | ^2 | RUM + Web Vitals |
-| Email | Resend (called from Edge Functions) | — | Transactional email |
-| Styling | CSS Modules + global `index.css` | — | CSS variables, `[data-theme]` theming; no CSS framework |
-| Lint | ESLint 9 (flat config) | ^9.39 | `npm run lint`; strict `react-hooks` (React Compiler) rules |
-| Hosting | Vercel | — | Static SPA + CDN + headers |
-| CI | GitHub Actions | — | Daily DB backup only |
+| Packaging | jszip | ^3.10 | voice-dataset export |
+| Icons | @tabler/icons-react | ^3.44 | via the central `Icon` wrapper |
+| Analytics | @vercel/analytics, @vercel/speed-insights | ^2 | host-side RUM; home-made view counters in the DB |
+| Email | Resend (from Edge Functions) | — | contact form + two inbox alerts |
+| Styling | CSS Modules + global `index.css` | — | "papier" design tokens, `[data-theme]` theming |
+| Lint | ESLint 9 (flat) | ^9.39 | `npm run lint` (`eslint .`); strict React-Compiler `react-hooks` rules |
+| Hosting | Vercel | — | static SPA + CDN + headers |
+| CI | GitHub Actions | — | daily DB backup only |
 
 ## Architecture pattern
 
-**Layered client-side SPA over a Backend-as-a-Service.** Layers:
+**Layered client-side SPA over a Backend-as-a-Service.**
 
-1. **Presentation** — `src/pages/*` (route components) + `src/components/*` (shared UI), CSS Modules.
-2. **App state** — React Context (`LanguageContext`, `ThemeContext`) + local component state; no global store. The competition module adds a **`useReducer` store** (`src/lib/competition/heatStore.js`) with `localStorage` autosave keyed by course code.
-3. **Data access** — `src/lib/*` (singleton Supabase client, search expansion, scoring grids, voice stack, competition API) + hooks (`useAuth`, `useToast`, `useScrollDrive`). No repository/service abstraction — components call `supabase.*` directly. The one exception is `src/lib/competition/api.js`, a thin typed wrapper around the `parcours` table because it owns retry/short-code/duplicate-name semantics.
-4. **Backend (Supabase)** — Postgres with RLS as the authorization boundary, `figures_full` / `figures_card` views as read models, RPCs as the explicit contract, triggers for invariants, Storage for media, Edge Functions for email.
+1. **Presentation** — `src/pages/*` + `src/components/*`, CSS Modules. Two components are deliberately the *single rendering* of their concept: `VideoCards` (every video link) and `CompetitionRibbon` (every competition feed).
+2. **App state** — React Context (`LanguageContext`, `ThemeContext`) + local state; no global store. The judge app adds a **`useReducer` store** (`lib/judge/heatStore.js`) autosaved to `localStorage` per course code.
+3. **Data access** — `src/lib/*` + hooks. No repository layer — components call `supabase.*` directly, with **explicit column lists** on public reads. Exceptions: `lib/judge/api.js` (short-code/retry/duplicate-name semantics around `parcours`), `lib/searchFigures.js` (query expansion), and the three `useTrack*View` hooks.
+4. **Backend (Supabase)** — RLS + grants as the authorization boundary, views as read models, RPCs as the explicit contract, triggers for invariants and rate limits, Storage for media, Edge Functions for email.
 
 ### Routing & code-splitting (`src/App.jsx`)
 
-Every route except `/` is `lazy()`-loaded. **Three** groups:
+Every route except `/` is `lazy()`-loaded. Three groups:
 
-- **`PublicLayout`** — `Navbar` + `<Outlet/>` + `Footer`: `/`, `/figures`, `/figures/:slug`, `/quiz`, `/compo`, `/compo/:id`, `/compo-old`, `/judge`, `/judge/voix`, `/contact`, `/submit`, `/legal`, `/terms`, `/privacy`.
-- **`AdminLayout`** (auth-guarded) — figures, videos, takedowns, no-videos, submissions, compositions, judge-runs, competitions; `/admin/login` sits outside the guard.
-- **Chromeless public** — no Navbar/Footer, full-screen judging surfaces: `/composition-simple` (France 2026 sheet) and `/competition`, `/competition/:code`.
+- **`PublicLayout`** (Navbar + `<Outlet/>` + Footer, and the page-view counter): `/`, `/figures`, `/figures/:slug`, `/quiz`, `/competitions`, `/competitions/proposer`, `/competitions/federales`, `/competitions/circuit/:slug`, `/competitions/:idSlug`, `/composition`, `/composition/:id`, `/grille-composition-old`, `/entrainement-juge`, `/entrainement-juge/voix`, `/contact`, `/submit`, `/legal`, `/terms`, `/privacy`. `proposer` and `federales` are declared before `:idSlug` so they aren't read as ids.
+- **`AdminLayout`** (auth-guarded, French-only): dashboard, figures, videos, takedowns, no-videos, submissions, compositions, `runs-entrainement-juge`, `parcours`, `competitions`, `competition-submissions`, `vues`, `special`; `/admin/login` outside the guard.
+- **Chromeless public** (full-screen judging surfaces, French-only, not counted): `/grille-composition` (France 2026 sheet), `/juge`, `/juge/:code`.
 
-The entire admin area is split out of the public bundle. Provider order (`main.jsx`): `BrowserRouter → ThemeProvider → LanguageProvider → App`.
+Routes were renamed to French on 2026-09-07; the legacy redirects were removed on 2026-09-13 (old paths are 404s). Near-collision to keep in mind: `/competitions` (agenda) vs the dead `/competition` (old judge alias).
+
+Provider order (`main.jsx`): `BrowserRouter → ThemeProvider → LanguageProvider → App`.
 
 ### Bundle strategy (`vite.config.js`)
 
-Manual vendor groups isolate `supabase`, `react`, and **`transformers`**. The STT stack is deliberately quarantined: `@huggingface/transformers` is imported dynamically at first use, its chunk plus every `.wasm` / `ort-*` / `jszip*` asset is excluded from PWA precache (`workbox.globIgnores`), and the Whisper weights are fetched from the Hugging Face CDN at runtime — so they are never in `dist/` and a regular visitor never downloads them.
+Vendor groups isolate `supabase`, `react` and **`transformers`**. The STT stack is quarantined: `@huggingface/transformers` is dynamically imported at first use, its chunk plus `.wasm` / `ort-*` / `jszip*` are excluded from precache, and Whisper weights come from the HF CDN — a regular visitor never downloads them. The precache adds `woff2` fonts and `hero-poster.jpg` (first-screen critical path).
 
 ## Data architecture
 
-See `data-models.md` for the full schema. Key ideas:
+See `data-models.md`. Key ideas:
 
-- **Core entity `figures`** with self-referential **switch groups** (`switch_of`), a self-referential **built-on tree** (`built_on_id`, kept acyclic by a trigger), and many-to-many **prerequisites**.
-- **Two read views.** `figures_full` denormalizes category, switch relations, prerequisites, switch-group-shared videos, the built-on tree and the decomposition columns into one JSON-rich row (detail/admin reads). `figures_card` is a light projection (`slug, name, sport, sports, difficulty, contexts, category_*, aliases`) used by list/grid pages, the home rows, and — cached in `localStorage` — by the **voice matcher** so it works offline.
-- **Trick decomposition** (`src/lib/trickDecomposition.js`) turns `spin` / `inverts` / `rewind_degs` / `rotation_type` into displayable rotation units.
-- **Bilingual columns** (`field` / `field_en`) resolved client-side via `useLocalizedField()`.
-- **Public-write inboxes** (`video_submissions`, `takedown_requests`, `compositions`) are insert-only for `anon`, read by admin.
-- **Popularity:** `figure_views` (figure × day counter) written by the `track_figure_view` RPC and read back through `most_viewed_figures`.
-- **Judging content:** `judge_runs` (reference run + its `solution` JSONB, admin-managed, exposed to the public through two RPCs) and `parcours` (competition course, admin-managed, read publicly by short code).
-- **French full-text search** via a GIN index over `unaccent`-normalized text, exposed through `search_figures()` and enriched by client-side abbreviation expansion (`src/lib/searchExpand.js`).
+- **Trick reference.** `figures` with self-referential **switch groups** (`switch_of`) and **built-on tree** (`built_on_id`, acyclic by trigger, anchored on the base of a switch group), many-to-many **prerequisites**, multi-discipline reach (`sports[]` + `tips_<discipline>[]` overrides).
+- **Two read views**, both `security_invoker` and without a `published` filter — the option *is* the protection, and must be re-applied after every `create view`. `figures_full` (detail, JSON aggregates) and `figures_card` (lists, home rows, offline voice catalogue).
+- **Competitions agenda.** `competitions` has no status (derived from dates), no discipline, no `_en` columns; `date_precision = 'year'` stores Dec 31st, never displayed. **A tour is not an entity**: logo and page are derived from `slugify(tour_name)`. `competition_videos` (ordered links) and `competition_submissions` (raw suggestions, never a draft comp).
+- **Public inboxes** (`video_submissions`, `takedown_requests`, `competition_submissions`, `compositions`): insert-only for `anon`, column-scoped grants, **rate-limited by statement-level triggers** (10/min + 60/day; 20/min for compositions).
+- **Audience counters** (`figure_views`, `page_views` + its `page_routes` whitelist, `competition_views`): per-day buckets written only through `security definer` RPCs, deduped once per browser per day client-side, read by admin-only invoker RPCs. No identifier, no IP, no cookie.
+- **Judging content:** `judge_runs` (reference run + `solution`, public through two RPCs) and `parcours` (course, public by short code).
+- **French full-text search** via a GIN index over `unaccent`-normalized text + client-side abbreviation expansion.
 
 ## Domain engines (React-free modules)
 
-Business logic that must stay testable and reusable lives in plain modules under `src/lib/`, not in components:
-
 | Module | Owns |
 |--------|------|
-| `compoGrids.js` | `SCORING_SLUGS`, jib helpers, the four `GRIDS`, `computeScore` (binary tests → `/20`). Shared by `Compo` and `RunSaisie`; kept React-free specifically to avoid an import cycle between them. |
-| `trickDecomposition.js` | Rotation units, fs/bs direction rules, rewind labels. |
-| `judgeDiff.js` | LCS alignment of a judge's entry against a reference run *by element type*, then a **binary** correct/wrong verdict per aligned pair. No score is computed here. |
-| `competition/model.js` | The course: ordered zones + pulleys, second-pass twins, pulley renumbering, snapshot/restore. All pure & immutable. |
-| `competition/runModel.js` | Run rows, rider bookkeeping, run-2 drafts, `/100` scoring with `DNS` / `FRS` semantics. Mutates the rows it is handed — the reducer always passes a deep clone. |
-| `competition/heatStore.js` | `heatReducer` + `useHeatStore`: full heat state, navigation cursors, `localStorage` autosave per course code. |
-| `voiceMatch.js` | Dictation → figure matching (accent/phonetic normalization, alias index, tiered confidence). 100 % local. |
-| `normalizeJib.js` | Vocabulary-driven jib composer: rotation convention → atom matching → adjacency assembly. Adding a trick = a `VOCAB` line, not a regex. Source vocabulary: `scripts/jib-atoms.md`. |
-| `whisperStt.js` | Whisper model registry (incl. the two house fine-tunes), bias prompting, `transcribe`, audio → mono 16 kHz. |
-| `voiceDataset.js` | IndexedDB sample store (audio + label) and `.zip` audiofolder export for fine-tuning. |
+| `compoGrids.js` | `SCORING_SLUGS`, jib helpers, the four `GRIDS`, `computeScore` (binary tests → /20). Shared by `Compo` and `RunSaisie`; React-free to avoid an import cycle |
+| `trickDecomposition.js` | Rotation units, fs/bs rules, rewind labels |
+| `judgeDiff.js` | LCS alignment by element type, binary correct/wrong verdict; no score |
+| `competitionDates.js` | Date formatting (never the Dec-31 artefact), `competitionState` (past/live/upcoming), sort by end date, `slugify`, `competitionPath`, `idFromParam` |
+| `competitionAssets.js` | Tour logo path, tour page path, federal page/logo — all from the tour name |
+| `videoSource.js` | URL → platform + id, with an explicit host check (a lookalike URL once reached an iframe) |
+| `pageViews.js` | `PAGE_ROUTES` whitelist + `routePattern(pathname)`; mirrors the SQL seed |
+| `vuDuJour.js` | Once-per-day dedup, one `localStorage` key per counter |
+| `uploadLimits.js`, `compressImage.js` | Upload caps with a usable message; in-browser thumbnail shrinking |
+| `judge/model.js` | Course: zones + pulleys, 2nd-pass twins, renumbering, snapshot/restore (pure, immutable) |
+| `judge/runModel.js` | Run rows, riders, run-2 drafts, `/100` scoring with `DNS`/`FRS`. **Mutates** the rows it is handed — the reducer always passes a deep clone |
+| `judge/heatStore.js` | `heatReducer` + `useHeatStore`, autosave per course code |
+| `voiceMatch.js` | Dictation → figure (normalization, alias index, tiered confidence), 100 % local |
+| `normalizeJib.js` | Vocabulary-driven jib composer; a trick = a `VOCAB` line (source `scripts/jib-atoms.md`) |
+| `whisperStt.js` | Model registry (incl. 2 house fine-tunes), bias prompting, `transcribe`, audio → mono 16 kHz |
+| `voiceDataset.js` | IndexedDB sample store + `.zip` audiofolder export |
 
 ## Voice pipeline
 
-Two house models, both published on Hugging Face and loaded at runtime:
-
-- `almorelle/whisper-wakeref-onnx` — isolated tricks (whisper-base, fp32), used **with** vocabulary bias.
-- `almorelle/whisper-wakeref-jib-onnx` — jib passes (whisper-small, q8), used **without** bias or grammar constraint, then piped through `normalizeJib`.
-
-`/judge/voix` is the lab: it can also run the Web Speech API (online, Chrome-only) or stock Whisper base/small/large-v3-turbo for A/B comparison, and it records (clip, confirmed label) pairs into IndexedDB for the next fine-tune. `src/lib/competition/voice.js` is the production consumer: a **non-blocking** queue — the judge dictates, the entry is marked pending, a background worker transcribes (8–15 s per pass on the small model) and fills it in, and the judge validates or corrects after the run. Training pipelines and model cards live in `training/{tricks,jib}/`.
+Two house models on Hugging Face, loaded at runtime: `almorelle/whisper-wakeref-onnx` (tricks, whisper-base fp32, **with** vocabulary bias) and `almorelle/whisper-wakeref-jib-onnx` (jib passes, whisper-small q8, **without** bias, then `normalizeJib`). `/entrainement-juge/voix` is the lab (Web Speech, stock Whisper sizes, dataset recorder). `lib/judge/voice.js` (`useJudgeVoice`) is the production consumer: a **non-blocking queue** — the judge dictates, the entry goes pending, a background worker transcribes (8–15 s per pass) and fills it in; the judge validates after the run. Training pipelines in `training/{tricks,jib}/`.
 
 ## Authorization model
 
-There is no app-server to enforce permissions, so **PostgreSQL RLS is the security boundary**:
+No app server, so **PostgreSQL RLS + grants are the security boundary** — and both are needed (a policy decides rows, a grant decides the table; `figure_views` once had the first without the second on the live DB).
 
-- `anon` can read public content (`published` figures, non-takedown videos) and insert into the three inboxes; it may also execute the read-only judging RPCs (`list_judge_runs`, `get_judge_run_solution`, `get_parcours`, `get_composition`, `track_figure_view`, `most_viewed_figures`, `recent_video_figures`).
-- `authenticated` (the single admin) gets full CRUD on content tables, via policies of the form `(select auth.role()) = 'authenticated'` (sub-select so it's evaluated once per query).
-- **`judge_runs` and `parcours` have no `anon` table policy at all** — public access goes exclusively through `security definer` RPCs, which is what keeps unpublished runs and un-shared courses invisible.
-- The client-side `AdminLayout` guard is **UX only**; real enforcement is server-side.
-
-See `api-contracts.md` for the per-role access matrix, RPC signatures, Storage rules, and Edge Functions.
+- `anon` reads published content (`figures`, `competitions`, their videos when the parent is published, non-takedown `videos`, `categories`, `prerequisites`, `page_routes`) and inserts into the four inboxes (column-scoped, rate-limited). It may execute the public RPCs: search, home rows, three view trackers, `get_composition`, `get_parcours`, `list_judge_runs`, `get_judge_run_solution`.
+- `authenticated` (the single admin) gets full CRUD on content, via policies `(select auth.role()) = 'authenticated'` (sub-select = evaluated once per query).
+- **`judge_runs` and `parcours` have no `anon` policy** — public access only through `security definer` RPCs.
+- **Stats RPCs are invoker + `authenticated`-only**, so the counters' admin-only RLS still applies.
+- **Storage:** public bucket reads, but listing (`storage.objects` SELECT), upload and delete are admin-only; 25 MB per file at the bucket.
+- **Edge Functions** are reachable with the public anon key. The two webhook-invoked ones require a shared-secret header (`x-wakeref-hook`); all three HTML-escape what they receive. `send-contact`, called from the browser, can only validate and bound its input — a secret there would ship in the bundle.
+- The client-side `AdminLayout` guard is UX only.
 
 ## API design
 
-No REST API is authored. The contract surface is:
-
-1. **PostgREST** over tables and the two views (shaped by RLS + grants).
-2. **RPC functions** — 12 callable ones (see `api-contracts.md`), of which 6 are `security definer` gateways for public reads.
-3. **Storage** `videos` bucket (public read, admin write; thumbnails by `thumbnails/<shortcode>.jpg` convention; judge-run videos under the same bucket).
-4. **Edge Functions:** `send-contact` (browser-invoked) and `notify-video-submission` (DB-webhook-invoked) → Resend email.
+No REST API is authored. The contract surface: **PostgREST** over tables and the two views; **21 RPCs** (8 `security definer` gateways); **Storage** (`videos` bucket, name conventions `thumbnails/<shortcode>.jpg`, `competitions/tours/<slug>.png`); **Edge Functions** `send-contact` (browser) and two DB-webhook alerts. Details in `api-contracts.md`.
 
 ## Source tree
 
-See `source-tree-analysis.md` for the annotated tree. Entry points: `index.html` → `src/main.jsx` → `src/App.jsx`; the only Supabase client is `src/lib/supabase.js`.
+See `source-tree-analysis.md`. Entry points: `index.html` → `src/main.jsx` → `src/App.jsx`; the only Supabase client is `src/lib/supabase.js`.
 
 ## Development & deployment
 
-- **Dev/build:** `npm run dev` / `npm run build` (build also generates `public/sitemap.xml` by querying Supabase) / `npm run lint`. See `development-guide.md`.
-- **Deploy:** static `dist/` to Vercel with two `VITE_*` env vars; Supabase schema applied via `scripts/wakeref_post_restore.sql`; Edge Functions + webhook configured separately. See `deployment-guide.md`.
-- **Backups:** daily `pg_dump` GitHub Action to the Supabase `backups` bucket.
+- `npm run dev` / `npm run build` (generates `public/sitemap.xml` best-effort) / `npm run lint`. See `development-guide.md`.
+- Static `dist/` on Vercel with two `VITE_*` env vars; schema via `scripts/wakeref_post_restore.sql` + numbered migrations; Edge Functions, secrets and two webhooks configured separately. See `deployment-guide.md`.
+- Daily `pg_dump` GitHub Action to the `backups` bucket.
 
 ## Testing strategy
 
-**No test runner.** `npm run lint` (ESLint 9) is the only automated check, and the intent is to keep it at 0 errors / 0 warnings. Everything else is manual verification (run the app, exercise flows). This remains the most significant gap for larger changes. Note the two Node scripts that double as manual harnesses: `scripts/test-normalize-jib.mjs` (jib composer cases) and `scripts/gen-aliases.mjs`.
+**No test runner.** `npm run lint` is the only automated check (currently 9 errors / 7 warnings, all in the judging module — accepted WIP; the rest is clean). Two Node harnesses act as targeted checks: `scripts/test-normalize-jib.mjs` (jib composer) and `scripts/test-page-routes.mjs` (JS ↔ SQL whitelist drift). Everything else is manual verification, including checking pages as `anon`.
 
 ## Notable cross-cutting concerns
 
-- **i18n:** UI strings in `src/i18n/translations.js` (`{fr,en}`); DB content bilingual via `_en` columns. The judging surfaces (`/judge/voix`, `/competition`, `/composition-simple`) are intentionally French-only.
-- **SEO:** `src/components/SEO.jsx` imperatively manages title/meta/OG per page+language; sitemap generated at build; security/cache headers in `vercel.json`.
-- **PWA:** auto-updating service worker; installable manifest; STT/wasm assets excluded from precache.
-- **Privacy of the voice stack:** audio never leaves the device — STT runs locally and the dataset lives in IndexedDB until an explicit `.zip` export.
-- **Abuse control:** `compositions` insert rate-limit trigger (20/min) and 50 KB JSON size cap; `parcours.data` and `judge_runs.solution` carry the same 50 KB cap; `parcours.name` is unique and length-checked.
-- **Data invariants in-DB:** `figures_built_on_acyclic` trigger forbids cycles/self-references in the built-on tree; `rotation_type` CHECK-constrained to `{ole, handle_pass}`; `judge_runs.difficulty` CHECK-constrained to `{easy, medium, hard}`.
+- **i18n:** public UI in `translations.js` (`{fr,en}`), DB content in `_en` columns. Admin and judging surfaces are French-only by design.
+- **Design system:** "papier" — ink + magenta, accent shade scale for families, state colors kept for feedback, Bebas / Permanent Marker / Archivo, no shadows, sharp corners (`src/index.css`).
+- **SEO:** `SEO.jsx` sets title/meta/OG/canonical/`noindex` imperatively; sitemap generated at build with a documented list of deliberate omissions (forms, legal pages, unlinked tools, shared runs).
+- **PWA:** autoUpdate SW; fonts + hero poster precached; STT excluded.
+- **Privacy:** audio never leaves the device; view counters carry no identifier.
+- **Abuse control:** rate-limit triggers on four inboxes; 50 KB caps on `compositions.data`, `parcours.data`, `judge_runs.solution`; `^https?://` CHECKs on every competition link; column-scoped anon grants.
+- **In-DB invariants:** acyclic built-on tree; `rotation_type ⊆ {ole, handle_pass}`; `judge_runs.difficulty`; competition dates ordered and year-only = Dec 31.
 
 ## Architectural risks / watch-items
 
-1. **No automated tests** — ESLint (`npm run lint`) is the only automated guard; refactors are otherwise unguarded. **It currently reports 9 errors / 7 warnings, all confined to the judging & competition module** (`admin/CompetitionSetup.jsx` alone accounts for 6). That module is still under active development and the noise is accepted as such — the rest of the tree is clean, which is the line to hold.
-2. **Schema managed by hand** across two SQL files + the live DB — easy to drift; keep them and `src/data/*` in sync.
-3. **Build env vars are baked into the client bundle** — `VITE_SUPABASE_*` are required at build time for the app to work (the sitemap step itself is best-effort and no longer breaks the build on a DB outage).
-4. **Judging state is device-local and unbacked.** A heat lives in one browser's `localStorage`; clearing site data loses a competition's scoring. Only the course is recoverable (from `parcours`).
-5. **Scoring grids reference figure slugs by value** (`SCORING_SLUGS`) while slugs stay editable in admin — a dev-only guard warns on drift, but production silently scores a missing item as "not achieved".
-6. **Two parallel grid implementations** — `src/lib/compoGrids.js` (Compo/judge) and the self-contained `RAW_GRIDS` in `France2026.jsx`. Intentional (the France 2026 sheet must not move when the app's grids do), but a change in judging rules has to be applied in both places.
+1. **No automated tests.** Lint is the only guard; the judging module's 16 lint findings are accepted WIP noise.
+2. **Hand-managed schema.** Live DB → migrations → `post_restore` + `schema.sql`, all kept in sync by hand. Two known failure modes: a view recreated without `security_invoker` (leaks unpublished rows) and a table created with a policy but no grant.
+3. **`send-contact` has no rate limit.** Since 2026-09-30 it validates, bounds and escapes its input, but any caller with the (public) anon key can still send well-formed messages to `NOTIFY_EMAIL` as fast as they like. A real cap needs server-side state — e.g. routing the form through a rate-limited table + webhook like the other inboxes, which would contradict the privacy policy's "transmitted by e-mail, then deleted" unless it is rewritten. Impact bounded: mail only goes to the admin.
+4. **Rate limits are global, not per submitter** — ten posts in a minute close a form for everyone. Per-IP limiting would need an Edge Function or a captcha.
+5. **Judging state is device-local and unbacked.** Clearing a judge's site data loses a heat.
+6. **Values referenced by name, not by key.** Scoring grids reference figure slugs (`SCORING_SLUGS`, dev-only guard); tour logos and pages hang on `slugify(tour_name)` — renaming a tour detaches its logo until the file is renamed.
+7. **`competition_videos` saved by delete-then-insert without a transaction** — a network cut in between empties the list. Accepted while one admin edits; the proper fix is a `security definer` RPC.
+8. **Uploaded file type is not verified** (no magic-byte check); bounded by admin-only writes.
+9. **Two parallel grid implementations** (`compoGrids.js` and `France2026.jsx`'s `RAW_GRIDS`) — intentional, but a rules change must be applied twice.
