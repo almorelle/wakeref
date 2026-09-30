@@ -55,6 +55,7 @@ export default function Contact() {
               <input
                 className="input"
                 type="text"
+                maxLength={120}
                 placeholder={tr.contactNamePh}
                 value={form.name}
                 onChange={e => set('name', e.target.value)}
@@ -66,6 +67,7 @@ export default function Contact() {
                 className="input"
                 type="email"
                 required
+                maxLength={254}
                 placeholder="votre@email.com"
                 value={form.email}
                 onChange={e => set('email', e.target.value)}
@@ -77,6 +79,7 @@ export default function Contact() {
                 className={`input ${styles.textarea}`}
                 rows={5}
                 required
+                maxLength={5000}
                 placeholder={tr.contactMessagePh}
                 value={form.message}
                 onChange={e => set('message', e.target.value)}
