@@ -82,21 +82,23 @@ function buildMinimap(parcoursIn, cableSpin, nbPoulies, curSecId) {
   const lerp = (A, B, t) => ({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t })
   // câble : une ligne droite par arête (poulie → poulie)
   let edges = ''
-  for (let k = 0; k < N; k += 1) { const a = Vp(k); const b = Vp(k + 1); edges += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#565d70" stroke-width="1" stroke-linejoin="round"/>` }
+  for (let k = 0; k < N; k += 1) { const a = Vp(k); const b = Vp(k + 1); edges += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" style="stroke:var(--c-faint)" stroke-width="1" stroke-linejoin="round"/>` }
   // poulies : points + nom, label décalé vers l'EXTÉRIEUR
   let pnodes = ''
   for (let k = 0; k < N; k += 1) {
     const a = Vp(k); const motor = travel[k] === N
     let ox = a.x - cen.x; let oy = a.y - cen.y; const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol
-    pnodes += `<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="${motor ? 3 : 2}" fill="${motor ? '#06b6d4' : '#8891a6'}"/>`
-    pnodes += `<text x="${(a.x + ox * 7).toFixed(1)}" y="${(a.y + oy * 7 + 2.2).toFixed(1)}" fill="${motor ? '#06b6d4' : '#9aa3b8'}" font-size="6.5" font-weight="800" text-anchor="middle">P${travel[k]}${motor ? ' ⚓' : ''}</text>`
+    pnodes += `<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="${motor ? 3 : 2}" style="fill:${motor ? 'var(--c-accent)' : 'var(--c-muted)'}"/>`
+    pnodes += `<text x="${(a.x + ox * 7).toFixed(1)}" y="${(a.y + oy * 7 + 2.2).toFixed(1)}" style="fill:${motor ? 'var(--c-accent-ink)' : 'var(--c-muted)'}" font-size="6.5" font-weight="800" text-anchor="middle">P${travel[k]}${motor ? ' ⚓' : ''}</text>`
   }
   // copies 2e passage : ne se dessinent pas, se replient sur leur parent → ×N fiable
   const twinIds = {}; zones.forEach((z) => { if (z.passOf != null) (twinIds[z.passOf] = twinIds[z.passOf] || []).push(z.id) })
   const groups = {}
   zones.forEach((z) => { if (z.passOf != null) return; (groups[z._ek] = groups[z._ek] || []).push(z) })
-  const kindColor = (z) => (z.type === 'air' ? '#06b6d4' : (((z.int && z.int.kind === 'jib') || (z.ext && z.ext.kind === 'jib')) ? '#22c55e' : '#f59e0b'))
-  const mult = (q, col, n) => `<text x="${(q.x + 3.5).toFixed(1)}" y="${(q.y - 3).toFixed(1)}" fill="${col}" font-size="7" font-weight="800">×${n}</text>`
+  // Direction « papier » : encre + magenta. Le type se lit à la nuance de l'accent,
+  // comme partout ailleurs (kicker = s1, jib = s2, air = s3).
+  const kindColor = (z) => (z.type === 'air' ? 'var(--c-accent-s3)' : (((z.int && z.int.kind === 'jib') || (z.ext && z.ext.kind === 'jib')) ? 'var(--c-accent-s2)' : 'var(--c-accent-s1)'))
+  const mult = (q, col, n) => `<text x="${(q.x + 3.5).toFixed(1)}" y="${(q.y - 3).toFixed(1)}" style="fill:${col}" font-size="7" font-weight="800">×${n}</text>`
   const OVER = 0.14 // débord air = fraction de l'arête voisine
   let znodes = ''; let curTop = ''
   Object.keys(groups).forEach((kk) => {
@@ -113,7 +115,7 @@ function buildMinimap(parcoursIn, cableSpin, nbPoulies, curSecId) {
         const span = z.span || 1; const k0 = travel.indexOf(e.fromP); const verts = []; for (let ss = 0; ss <= span; ss += 1) verts.push(Vp(k0 + ss))
         const pre = lerp(verts[0], Vp(k0 - 1), OVER); const post = lerp(verts[span], Vp(k0 + span + 1), OVER)
         z._pt = lerp(verts[0], verts[span], 0.5); z._start = pre; z._end = post; { const ex = verts[span].x - verts[0].x; const ey = verts[span].y - verts[0].y; const el2 = Math.hypot(ex, ey) || 1; z._tg = { x: ex / el2, y: ey / el2 } }
-        const band = `<polyline points="${[pre, ...verts, post].map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${cur ? 4 : 2.2}" stroke-linecap="round" stroke-linejoin="round" opacity="${cur ? 1 : 0.75}"/>`
+        const band = `<polyline points="${[pre, ...verts, post].map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')}" fill="none" style="stroke:${col}" stroke-width="${cur ? 4 : 2.2}" stroke-linecap="round" stroke-linejoin="round" opacity="${cur ? 1 : 0.75}"/>`
         if (cur) curTop += band; else znodes += band
         if (ent.n > 1) znodes += mult(verts[Math.round(span / 2)], col, ent.n)
       } else { // MODULE : segment DROIT sur l'arête + rectangle(s) int (dedans) / ext (dehors)
@@ -122,9 +124,9 @@ function buildMinimap(parcoursIn, cableSpin, nbPoulies, curSecId) {
         z._pt = mc; z._start = p0; z._end = p1; z._tg = { x: tg.x, y: tg.y }
         const rectAt = (c, rc) => { const Lh = 2.6; const Hh = 1.6
           const Q = (sa, sb) => `${(c.x + sa * tg.x * Lh + sb * perp.x * Hh).toFixed(1)},${(c.y + sa * tg.y * Lh + sb * perp.y * Hh).toFixed(1)}`
-          return `<polygon points="${Q(-1, -1)} ${Q(1, -1)} ${Q(1, 1)} ${Q(-1, 1)}" fill="none" stroke="${rc}" stroke-width="1.1"/>` }
-        const seg = `<line x1="${p0.x.toFixed(1)}" y1="${p0.y.toFixed(1)}" x2="${p1.x.toFixed(1)}" y2="${p1.y.toFixed(1)}" stroke="${col}" stroke-width="${cur ? 4 : 2.2}" stroke-linecap="round" opacity="${cur ? 1 : 0.85}"/>`
-        const modCol = (s) => (s && s.kind === 'jib' ? '#22c55e' : '#f59e0b')
+          return `<polygon points="${Q(-1, -1)} ${Q(1, -1)} ${Q(1, 1)} ${Q(-1, 1)}" fill="none" style="stroke:${rc}" stroke-width="1.1"/>` }
+        const seg = `<line x1="${p0.x.toFixed(1)}" y1="${p0.y.toFixed(1)}" x2="${p1.x.toFixed(1)}" y2="${p1.y.toFixed(1)}" style="stroke:${col}" stroke-width="${cur ? 4 : 2.2}" stroke-linecap="round" opacity="${cur ? 1 : 0.85}"/>`
+        const modCol = (s) => (s && s.kind === 'jib' ? 'var(--c-accent-s2)' : 'var(--c-accent-s1)')
         let rects = ''
         if (z.int) rects += rectAt({ x: mc.x + perp.x * 3.6, y: mc.y + perp.y * 3.6 }, modCol(z.int))
         if (z.ext) rects += rectAt({ x: mc.x - perp.x * 3.6, y: mc.y - perp.y * 3.6 }, modCol(z.ext))
@@ -142,8 +144,8 @@ function buildMinimap(parcoursIn, cableSpin, nbPoulies, curSecId) {
       if ((cen.x - pt.x) * pp.x + (cen.y - pt.y) * pp.y > 0) pp = { x: -pp.x, y: -pp.y } // pp vers l'EXTÉRIEUR
       return { pt, pp, tg: tgv, col, lab } }
     const items = []
-    if (zf._start) items.push(mk({ x: zf._start.x - zf._tg.x * GAP, y: zf._start.y - zf._tg.y * GAP }, zf._tg, '#34d399', 'départ'))
-    if (zl._end) items.push(mk({ x: zl._end.x + zl._tg.x * GAP, y: zl._end.y + zl._tg.y * GAP }, zl._tg, '#f87171', 'arrivée'))
+    if (zf._start) items.push(mk({ x: zf._start.x - zf._tg.x * GAP, y: zf._start.y - zf._tg.y * GAP }, zf._tg, 'var(--c-text)', 'départ'))
+    if (zl._end) items.push(mk({ x: zl._end.x + zl._tg.x * GAP, y: zl._end.y + zl._tg.y * GAP }, zl._tg, 'var(--c-text)', 'arrivée'))
     const side = items.map(() => 1)
     if (items.length === 2 && Math.hypot(items[0].pt.x - items[1].pt.x, items[0].pt.y - items[1].pt.y) < 22) {
       side[1] = -1; const SEP = 3
@@ -152,16 +154,15 @@ function buildMinimap(parcoursIn, cableSpin, nbPoulies, curSecId) {
     }
     items.forEach((it, i) => { const { pt, pp, col, lab } = it; const s = side[i]
       const a = { x: pt.x + pp.x * 5.5, y: pt.y + pp.y * 5.5 }; const b = { x: pt.x - pp.x * 5.5, y: pt.y - pp.y * 5.5 }
-      marks += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`
-        + `<text x="${(pt.x + pp.x * 15 * s).toFixed(1)}" y="${(pt.y + pp.y * 15 * s + 2).toFixed(1)}" fill="${col}" stroke="#0a0a0f" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round" font-size="6.3" font-weight="800" text-anchor="middle">${lab}</text>`
+      marks += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" style="stroke:${col}" stroke-width="1.6" stroke-linecap="round"/>`
+        + `<text x="${(pt.x + pp.x * 15 * s).toFixed(1)}" y="${(pt.y + pp.y * 15 * s + 2).toFixed(1)}" style="fill:${col};stroke:var(--c-surface)" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round" font-size="6.3" font-weight="800" text-anchor="middle">${lab}</text>`
     })
   }
   // viewBox calé au plus près de la forme ; marge basse pour départ/arrivée
   let minx = 1e9; let maxx = -1e9; let miny = 1e9; let maxy = -1e9
   V.forEach((v) => { minx = Math.min(minx, v.x); maxx = Math.max(maxx, v.x); miny = Math.min(miny, v.y); maxy = Math.max(maxy, v.y) })
   const vb = `${(minx - 14).toFixed(1)} ${(miny - 12).toFixed(1)} ${(maxx - minx + 28).toFixed(1)} ${(maxy - miny + 34).toFixed(1)}`
-  // glow autour de la zone en cours (saisie)
-  const defs = curTop ? '<defs><filter id="curGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' : ''
-  const cur = curTop ? `<g filter="url(#curGlow)">${curTop}</g>` : ''
-  return { vb, inner: `${defs}${edges}${pnodes}${znodes}${cur}${marks}` }
+  // zone en cours (saisie) : dessinée par-dessus, trait épaissi et opaque — pas de
+  // halo, la direction « papier » n'a aucune ombre
+  return { vb, inner: `${edges}${pnodes}${znodes}${curTop}${marks}` }
 }
