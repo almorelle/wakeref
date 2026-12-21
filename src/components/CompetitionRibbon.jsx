@@ -40,10 +40,20 @@ let mountedOnce = false
  * `copy`, `toPath`, `suggestTo` : le même fil sert aussi les camps. Le
  * vocabulaire (libellés), le chemin d'une fiche et la cible de la ligne « ? »
  * sont passés par l'appelant ; par défaut, ce sont ceux des compétitions.
+ *
+ * `showYears`, `showToday`, `compactRule` : les trois mécaniques que `timeline`
+ * règle d'un bloc, séparables quand une page en veut certaines et pas d'autres
+ * (une saison de camps : pas de millésime, mais le repère « aujourd'hui » sur
+ * l'année en cours). Par défaut elles suivent `timeline`, donc l'agenda et les
+ * pages de circuit ne changent pas.
+ *   - `showYears`   : séparateurs de millésime ;
+ *   - `showToday`   : repère « aujourd'hui » ET défilement initial jusqu'à lui ;
+ *   - `compactRule` : 'auto' (le passé et les autres années), 'all', 'none'.
  */
 export default function CompetitionRibbon({
   rows, suggest = false, timeline = true, label,
   copy, toPath = competitionPath, suggestTo = '/competitions/proposer',
+  showYears = timeline, showToday = timeline, compactRule = timeline ? 'auto' : 'none',
 }) {
   const tr = useT()
   const t = copy || tr.competitions
@@ -87,12 +97,12 @@ export default function CompetitionRibbon({
     // dans cette session », un fait indépendant de la décision d'ancrer.
     const dejaMonte = mountedOnce
     mountedOnce = true
-    if (!timeline) return
+    if (!showToday) return
     if (dejaMonte && navType === 'POP') return
     const el = anchorRef.current
     if (!el || el === el.parentElement?.firstElementChild) return
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
-  }, [timeline, navType])
+  }, [showToday, navType])
 
   return (
     /* `role="list"` : sous `list-style: none`, Safari/VoiceOver retire la
@@ -132,10 +142,10 @@ export default function CompetitionRibbon({
         // Ruptures : le millésime quand l'année change en descendant, et le
         // repère « nous sommes ici » juste avant la première compétition passée.
         const newYear = i === 0 || year !== String(rows[i - 1].date_end || rows[i - 1].date_start).slice(0, 4)
-        const firstPast = timeline && state === 'past' && (i === 0 || states[i - 1] !== 'past')
+        const firstPast = showToday && state === 'past' && (i === 0 || states[i - 1] !== 'past')
         // Sans compétition passée (saison fraîche), le repère n'apparaissait
         // nulle part : on le pose alors sous la dernière ligne à venir.
-        const lastAhead = timeline && state !== 'past' && i === rows.length - 1 && !states.includes('past')
+        const lastAhead = showToday && state !== 'past' && i === rows.length - 1 && !states.includes('past')
 
         // Annulée : traitée comme le passé, elle n'aura pas lieu.
         const tone = c.cancelled ? 'past' : state
@@ -145,7 +155,7 @@ export default function CompetitionRibbon({
         // les autres années — avant comme après. Ne reste en pleine forme que
         // ce qui arrive dans la saison en cours, c'est-à-dire ce pour quoi on
         // ouvre la page. Le fil redevient parcourable quand l'archive grossit.
-        const compact = timeline && (state === 'past' || year !== thisYear)
+        const compact = compactRule === 'all' || (compactRule === 'auto' && (state === 'past' || year !== thisYear))
         return (
           <li
             key={c.id}
@@ -164,7 +174,7 @@ export default function CompetitionRibbon({
             {firstPast && (
               <p className={styles.todayMark}><span>{t.todayMark}</span></p>
             )}
-            {timeline && newYear && <p className={styles.year}><span>{year}</span></p>}
+            {showYears && newYear && <p className={styles.year}><span>{year}</span></p>}
             <span className={styles.row}>
             {/* `RemoteLogo` retombe sur les initiales quand le fichier a disparu du
                 bucket : un `<img>` brut laissait une case vide, et la ligne perdait

@@ -50,6 +50,9 @@ export default function Camps() {
   // Canonique : la saison en cours vit sur `/camps`, même atteinte par
   // `/camps/saison/<année en cours>`.
   const path = campSeasonHref(year)
+  // Années sur quatre chiffres : la comparaison de chaînes suit l'ordre numérique.
+  const isCurrentSeason = year === thisYear
+  const isPastSeason = year < thisYear
 
   return (
     <div className={styles.page}>
@@ -84,18 +87,23 @@ export default function Camps() {
       {failed && <p className={styles.empty}>{tr.camps.loadError}</p>}
 
       {!loading && !failed && seasonRows.length === 0 && (
-        <p className={styles.empty}>{tr.camps.none.replace('{year}', year)}</p>
+        <p className={styles.empty}>{(isPastSeason ? tr.camps.nonePast : tr.camps.none).replace('{year}', year)}</p>
       )}
 
-      {/* Une saison tient dans une seule page : pas de repères de frise ni de
-          séparateurs de millésime (cf. CompetitionRibbon, `timeline`). La ligne
-          « ? » reste, même vide : c'est précisément là qu'on signale un camp
-          qui manque. */}
+      {/* Même rendu que l'agenda des compétitions, décliné selon la saison :
+            - année en cours : comme l'agenda — repère « aujourd'hui », centrage
+              automatique sur lui, passé en forme compacte, ligne « ? » ;
+            - année passée   : tout en compact, ni repère ni « ? » (on ne
+              propose pas un camp déjà passé) ;
+            - année à venir  : tout en pleine forme, sans repère, avec « ? ».
+          Jamais de séparateur de millésime : la saison est déjà dans le titre. */}
       {!loading && !failed && (
         <CompetitionRibbon
           rows={seasonRows}
-          suggest
-          timeline={false}
+          suggest={!isPastSeason}
+          showYears={false}
+          showToday={isCurrentSeason}
+          compactRule={isPastSeason ? 'all' : isCurrentSeason ? 'auto' : 'none'}
           copy={tr.camps}
           toPath={campPath}
           suggestTo={CAMPS_PROPOSE_PATH}
