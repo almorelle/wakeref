@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 // copies divergentes produiraient des URLs de sitemap différentes des canonical.
 import { competitionPath, slugify } from '../src/lib/competitionDates.js'
 import { tourPath, FEDERAL_PATH } from '../src/lib/competitionAssets.js'
-import { campPath, campSeasonHref, campYear, CAMPS_PATH } from '../src/lib/camps.js'
+import { campPath, CAMPS_PATH } from '../src/lib/camps.js'
 import { writeFileSync, mkdirSync, existsSync } from 'fs'
 
 dotenv.config({ path: '.env.local' })
@@ -131,13 +131,11 @@ async function fetchDynamicRoutes() {
     changefreq: 'weekly',
   }))
 
-  // Camps publiés : même schéma que les compétitions. Une page par saison
-  // (année de rattachement), dérivée des camps — il n'existe pas de table
-  // « saison ». La saison en cours n'est listée que sous `/camps` (route
-  // statique) : `campSeasonHref` est la même règle de canonique que la page.
+  // Camps publiés : même schéma que les compétitions — une URL par fiche, le
+  // fil `/wake-camps` étant dans les routes statiques.
   const { data: camps, error: campErr } = await supabase
     .from('camps')
-    .select('id, name, date_start, date_end')
+    .select('id, name')
     .eq('published', true)
     .limit(MAX_ROWS)
   if (campErr) throw campErr
@@ -148,14 +146,8 @@ async function fetchDynamicRoutes() {
     priority: 0.6,
     changefreq: 'weekly',
   }))
-  const campSeasonYears = [...new Set((camps || []).map(campYear).filter(Boolean))].sort()
-  const campSeasonRoutes = campSeasonYears
-    // Lambda explicite : `map` passerait l'index comme second argument (`now`).
-    .map(y => campSeasonHref(y))
-    .filter(url => url !== CAMPS_PATH)
-    .map(url => ({ url, priority: 0.6, changefreq: 'weekly' }))
 
-  return [...figureRoutes, ...competitionRoutes, ...tourRoutes, ...campRoutes, ...campSeasonRoutes]
+  return [...figureRoutes, ...competitionRoutes, ...tourRoutes, ...campRoutes]
 }
 
 function renderSitemap(routes) {

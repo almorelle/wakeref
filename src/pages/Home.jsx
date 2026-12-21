@@ -389,7 +389,7 @@ export default function Home() {
     { to: '/competitions',      img: 'Competitions', title: tr.tileCompetitionsTitle, sub: tr.tileCompetitionsSub },
     // `fallbackImg` : tant que `Camps.jpg` n'est pas déposé dans le bucket, la
     // tuile reprend l'image des compétitions plutôt que d'afficher une image cassée.
-    { to: '/camps',             img: 'Camps', fallbackImg: 'Competitions', title: tr.tileCampsTitle, sub: tr.tileCampsSub },
+    { to: '/wake-camps',             img: 'Camps', fallbackImg: 'Competitions', title: tr.tileCampsTitle, sub: tr.tileCampsSub },
     { to: '/composition',       img: 'Compo',     title: tr.tileCompoTitle,   sub: tr.tileCompoSub   },
     { to: '/entrainement-juge', img: 'Juge',      title: tr.tileJudgeTitle,   sub: tr.tileJudgeSub   },
   ]

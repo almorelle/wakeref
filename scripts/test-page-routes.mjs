@@ -31,11 +31,13 @@ const cas = [
   ['/competitions/proposer',            '/competitions/proposer'],
   ['/competitions/federales',           '/competitions/federales'],
   // Camps : la fiche a son compteur par id (camp_views, 0028), pas de motif ici.
-  ['/camps',                            '/camps'],
-  ['/camps/proposer',                   '/camps/proposer'],
-  ['/camps/saison/2027',                '/camps/saison/:year'],
-  ['/camps/saison/abc',                 null],
-  ['/camps/12-camp-sevrier',            null],
+  ['/wake-camps',                       '/wake-camps'],
+  ['/wake-camps/proposer',              '/wake-camps/proposer'],
+  ['/wake-camps/saison/2027',           null],
+  ['/wake-camps/12-camp-sevrier',       null],
+  // Anciennes adresses (avant le renommage du 2026-12-21) : 404, rien à compter.
+  ['/camps',                            null],
+  ['/camps/proposer',                   null],
   ['/composition/a1b2c3',               '/composition/:id'],
   ['/composition',                      '/composition'],
   // Non comptées : figures (déjà dans figure_views), chromeless, admin, 404.

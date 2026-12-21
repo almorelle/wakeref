@@ -3,20 +3,10 @@
 // La mise en forme des dates, l'état temporel, le tri et l'id-slug viennent de
 // `competitionDates.js` : la logique est la même, seul le contenu diffère. Ce
 // module ne porte que ce qui est propre aux camps.
-import { slugify, todayISO } from './competitionDates.js'
+import { slugify } from './competitionDates.js'
 
-export const CAMPS_PATH = '/camps'
-export const CAMPS_PROPOSE_PATH = '/camps/proposer'
-
-// Une saison (= une année). `/camps/saison/2027` plutôt que `/camps/2027` :
-// `/camps/:idSlug` lit un id, et « 2027 » seul serait lu comme la fiche n°2027.
-export const campSeasonPath = (year) => `${CAMPS_PATH}/saison/${year}`
-
-// L'adresse CANONIQUE d'une saison : la saison en cours vit sur `/camps`, pas
-// sur `/camps/saison/<année en cours>` — deux URLs pour la même page seraient
-// un doublon pour les moteurs. Les liens internes passent tous par ici.
-export const campSeasonHref = (year, now = new Date()) =>
-  String(year) === todayISO(now).slice(0, 4) ? CAMPS_PATH : campSeasonPath(year)
+export const CAMPS_PATH = '/wake-camps'
+export const CAMPS_PROPOSE_PATH = '/wake-camps/proposer'
 
 // Id en tête, slug décoratif : même règle que les compétitions (seul l'id est lu).
 export const campPath = (camp) => {
@@ -33,5 +23,6 @@ export const CAMP_LIST_COLS =
 export const CAMP_DETAIL_COLS = `id, name, date_start, date_end, date_precision, wakepark,
   cancelled, info_url, entry_url, organiser_instagram_url, wakepark_url, poster_path`
 
-// L'année de rattachement d'un camp : celle de la FIN, comme dans le fil.
+// L'année de rattachement d'un camp : celle de la FIN, comme dans le fil (où
+// elle décide du millésime). Sert au bloc « Autres camps {année} » de la fiche.
 export const campYear = (camp) => String(camp?.date_end || camp?.date_start || '').slice(0, 4)

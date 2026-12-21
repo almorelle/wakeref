@@ -1285,8 +1285,7 @@ grant execute on function public.camp_view_stats()       to authenticated;
 -- La liste vit aussi côté JS (`src/lib/pageViews.js`) ;
 -- `node scripts/test-page-routes.mjs` échoue si les deux divergent.
 insert into public.page_routes (path, label) values
-  ('/camps',              'Camps — saison en cours'),
-  ('/camps/saison/:year', 'Camps — autre saison'),
-  ('/camps/proposer',     'Proposer un camp')
+  ('/wake-camps',          'Agenda des wake camps'),
+  ('/wake-camps/proposer', 'Proposer un wake camp')
 on conflict (path) do nothing;
 

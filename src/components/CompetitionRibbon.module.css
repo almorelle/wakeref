@@ -181,13 +181,35 @@
 /* ══════════════ Repères sur la ligne ══════════════
    Millésime et marqueur du jour occupent toute la largeur et s'assoient SUR la
    ligne, qu'ils masquent localement grâce au fond papier. */
-.year { margin: 2.4rem 0 1.35rem; text-align: center; }
-.todayMark { margin: 0 0 1rem; text-align: center; }
-.item:first-child .year { margin-top: .25rem; }
+/* Le titre d'année coiffe ses lignes, et reste COLLÉ sous la barre de
+   navigation tant qu'on parcourt son bloc : c'est une entrée du ruban à part
+   entière (cf. `yearItem` dans le JSX), sans quoi `sticky` ne collerait que
+   dans une seule ligne. Le titre suivant le recouvre en arrivant.
+   L'entrée elle-même est TRANSPARENTE : seule l'étiquette a un fond, et flotte
+   au-dessus des cartes qui défilent. Un bandeau plein sur toute la largeur
+   masquait mieux le défilement mais pesait trop (avis du propriétaire,
+   2026-12-21). `pointer-events: none` : épinglée, l'entrée couvre une bande de
+   cartes qui doivent rester cliquables. */
+.year {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: 2;
+  margin: 1.6rem 0 .3rem;
+  padding: .4rem 0;
+  text-align: center;
+  pointer-events: none;
+}
+.year:first-child { margin-top: .25rem; }
+/* Le repère du jour est lui aussi une entrée du ruban, entre deux lignes. */
+.todayMark { margin: .9rem 0 .1rem; text-align: center; }
+/* Une étiquette, pas un bandeau : fond papier et filet pointillé (celui de la
+   ligne de temps), pour qu'elle se lise comme un objet posé quand des cartes
+   passent dessous. */
 .year span {
   display: inline-block;
   background-color: var(--c-bg);
-  padding: 0 14px;
+  border: 1px dotted var(--c-rule);
+  padding: 3px 14px 2px;
   font-family: var(--font-title);
   font-size: 15px;
   letter-spacing: .2em;
@@ -329,7 +351,7 @@
 
 /* Variante du repère quand rien n'est encore passé : il ferme le fil au lieu de
    le couper en deux. */
-.todayMarkTail { margin: 1rem 0 0; }
+.todayMarkTail { margin: .1rem 0 0; }
 
 /* En forme compacte, `--node` est redéfini sur le rang alors que la ligne est
    tracée d'après la valeur portée par le ruban : sur mobile, où la ligne est

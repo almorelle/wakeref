@@ -85,14 +85,11 @@ export default function App() {
                 n'en prend qu'un. Groupée ici pour rester lisible avec les autres. */}
             <Route path="/competitions/circuit/:slug" element={<TourCompetitions />} />
             <Route path="/competitions/:idSlug" element={<CompetitionDetail />} />
-            {/* Camps : même ordre de déclaration. `/camps/proposer` avant
-                `/camps/:idSlug`, sinon « proposer » serait lu comme un id. La
-                saison a deux segments (`/camps/saison/:year`), donc aucune
-                collision avec `:idSlug`, qui n'en prend qu'un. */}
-            <Route path="/camps" element={<Camps />} />
-            <Route path="/camps/saison/:year" element={<Camps />} />
-            <Route path="/camps/proposer" element={<SubmitCamp />} />
-            <Route path="/camps/:idSlug" element={<CampDetail />} />
+            {/* Camps : même ordre de déclaration. `/wake-camps/proposer` avant
+                `/wake-camps/:idSlug`, sinon « proposer » serait lu comme un id. */}
+            <Route path="/wake-camps" element={<Camps />} />
+            <Route path="/wake-camps/proposer" element={<SubmitCamp />} />
+            <Route path="/wake-camps/:idSlug" element={<CampDetail />} />
             <Route path="/entrainement-juge" element={<JudgeTraining />} />
             <Route path="/entrainement-juge/voix" element={<JudgeVoice />} />
             <Route path="/contact" element={<Contact />} />

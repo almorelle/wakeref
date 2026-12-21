@@ -461,7 +461,7 @@ export default function AdminViews() {
         <h2 className={styles.groupe}>Camps</h2>
         <p className={styles.note}>
           Comptés par id, comme les compétitions : renommer un camp ne remet pas
-          son compteur à zéro. Les pages de liste (saisons, formulaire) sont dans
+          son compteur à zéro. Le fil et le formulaire de proposition sont dans
           « Pages du site » plus haut.
         </p>
       </section>

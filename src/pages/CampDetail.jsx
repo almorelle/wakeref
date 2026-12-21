@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
 import { useLanguage } from '../contexts/language-context'
 import { competitionState, formatCompetitionDate, idFromParam, dateSegments } from '../lib/competitionDates'
-import { CAMP_DETAIL_COLS, CAMP_LIST_COLS, CAMPS_PATH, campPath, campSeasonHref, campYear } from '../lib/camps'
+import { CAMP_DETAIL_COLS, CAMP_LIST_COLS, CAMPS_PATH, campPath, campYear } from '../lib/camps'
 import { useTrackCampView } from '../hooks/useTrackCampView'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
@@ -36,9 +36,9 @@ function CampDetail({ idSlug }) {
   const tr = useT()
   const { lang } = useLanguage()
   const navigate = useNavigate()
-  // Venu d'une saison du fil, « ← Camps » revient en arrière au lieu d'ouvrir
-  // une page neuve, et retrouve la position de défilement.
-  const fromAgenda = (useLocation().state?.from || '').startsWith(CAMPS_PATH)
+  // Venu du fil, « ← Camps » revient en arrière au lieu d'ouvrir une page neuve,
+  // et retrouve la position de défilement (cf. CompetitionDetail).
+  const fromAgenda = useLocation().state?.from === CAMPS_PATH
   const [camp, setCamp] = useState(null)
   const [siblings, setSiblings] = useState([])
   const [loading, setLoading] = useState(!!id)
@@ -101,11 +101,11 @@ function CampDetail({ idSlug }) {
       />
 
       <div className={styles.back}>
-        {/* Vers la saison DU camp, pas la saison en cours : un camp 2027 ouvert
-            par lien partagé en décembre 2026 renvoyait sinon sur une saison
-            vide. Venu du fil, c'est un retour arrière (position conservée). */}
+        {/* Venu du fil, c'est un retour arrière : un navigate(-1) retrouve la
+            position, là où un PUSH relancerait l'ancrage sur « aujourd'hui ».
+            Le href reste celui du fil pour le clic milieu. */}
         <Link
-          to={campSeasonHref(campYear(camp))}
+          to={CAMPS_PATH}
           className="btn btn-ghost btn-sm"
           onClick={(e) => {
             if (!fromAgenda || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return

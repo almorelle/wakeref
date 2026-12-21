@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { useT } from '../i18n/useT'
 import { useLanguage } from '../contexts/language-context'
@@ -40,20 +40,10 @@ let mountedOnce = false
  * `copy`, `toPath`, `suggestTo` : le même fil sert aussi les camps. Le
  * vocabulaire (libellés), le chemin d'une fiche et la cible de la ligne « ? »
  * sont passés par l'appelant ; par défaut, ce sont ceux des compétitions.
- *
- * `showYears`, `showToday`, `compactRule` : les trois mécaniques que `timeline`
- * règle d'un bloc, séparables quand une page en veut certaines et pas d'autres
- * (une saison de camps : pas de millésime, mais le repère « aujourd'hui » sur
- * l'année en cours). Par défaut elles suivent `timeline`, donc l'agenda et les
- * pages de circuit ne changent pas.
- *   - `showYears`   : séparateurs de millésime ;
- *   - `showToday`   : repère « aujourd'hui » ET défilement initial jusqu'à lui ;
- *   - `compactRule` : 'auto' (le passé et les autres années), 'all', 'none'.
  */
 export default function CompetitionRibbon({
   rows, suggest = false, timeline = true, label,
   copy, toPath = competitionPath, suggestTo = '/competitions/proposer',
-  showYears = timeline, showToday = timeline, compactRule = timeline ? 'auto' : 'none',
 }) {
   const tr = useT()
   const t = copy || tr.competitions
@@ -70,6 +60,14 @@ export default function CompetitionRibbon({
   // divergent pendant plusieurs heures, et toute la saison en cours basculait
   // alors en forme compacte pour un visiteur à l'étranger.
   const thisYear = todayISO(now).slice(0, 4)
+  // L'année affichée en pleine forme : l'année en cours tant qu'il lui reste un
+  // événement à venir (annulés exclus, ils n'auront pas lieu) ; sinon l'année
+  // suivante. Sans ce relais, un fil consulté en fin d'année passait entièrement
+  // en compact, y compris la saison suivante — celle qu'on vient chercher
+  // (choix du propriétaire, 2026-12-21).
+  const yearOf = (r) => String(r.date_end || r.date_start).slice(0, 4)
+  const currentHasAhead = rows.some((r, i) => states[i] !== 'past' && !r.cancelled && yearOf(r) === thisYear)
+  const fullYear = currentHasAhead ? thisYear : String(Number(thisYear) + 1)
   // Ancre : la compétition en cours, sinon la plus PROCHE à venir. Le tri étant
   // décroissant, celle-ci est la dernière du bloc à venir, juste avant le passé —
   // d'où les `lastIndexOf` plutôt que `indexOf`.
@@ -97,12 +95,14 @@ export default function CompetitionRibbon({
     // dans cette session », un fait indépendant de la décision d'ancrer.
     const dejaMonte = mountedOnce
     mountedOnce = true
-    if (!showToday) return
+    if (!timeline) return
     if (dejaMonte && navType === 'POP') return
     const el = anchorRef.current
-    if (!el || el === el.parentElement?.firstElementChild) return
+    // « Première ligne » = première entrée qui EST une ligne (`data-row`) : les
+    // titres d'année et le repère du jour sont aussi des <li> du ruban.
+    if (!el || el === el.parentElement?.querySelector(':scope > [data-row]')) return
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
-  }, [showToday, navType])
+  }, [timeline, navType])
 
   return (
     /* `role="list"` : sous `list-style: none`, Safari/VoiceOver retire la
@@ -115,7 +115,7 @@ export default function CompetitionRibbon({
            pour qu'elle se lise comme une ligne du calendrier et non comme un
            encart. `right` : la première vraie entrée est à gauche, le zigzag
            continue. Ni date ni méta, seul le libellé. */
-        <li className={[styles.item, styles.right].filter(Boolean).join(' ')}>
+        <li data-row="" className={[styles.item, styles.right].filter(Boolean).join(' ')}>
           {/* Un SEUL lien pour la ligne entière : le carré et le libellé sont
               deux poignées de la même destination, et deux <a> vers la même
               cible s'annoncent en double au lecteur d'écran. C'est donc le lien
@@ -142,23 +142,47 @@ export default function CompetitionRibbon({
         // Ruptures : le millésime quand l'année change en descendant, et le
         // repère « nous sommes ici » juste avant la première compétition passée.
         const newYear = i === 0 || year !== String(rows[i - 1].date_end || rows[i - 1].date_start).slice(0, 4)
-        const firstPast = showToday && state === 'past' && (i === 0 || states[i - 1] !== 'past')
+        const firstPast = timeline && state === 'past' && (i === 0 || states[i - 1] !== 'past')
         // Sans compétition passée (saison fraîche), le repère n'apparaissait
         // nulle part : on le pose alors sous la dernière ligne à venir.
-        const lastAhead = showToday && state !== 'past' && i === rows.length - 1 && !states.includes('past')
+        const lastAhead = timeline && state !== 'past' && i === rows.length - 1 && !states.includes('past')
 
         // Annulée : traitée comme le passé, elle n'aura pas lieu.
         const tone = c.cancelled ? 'past' : state
         // Une compétition annulée n'est jamais « en live », même le jour dit.
         const isLive = state === 'live' && !c.cancelled
-        // Forme compacte pour tout ce qui n'est pas imminent : le passé, et
-        // les autres années — avant comme après. Ne reste en pleine forme que
-        // ce qui arrive dans la saison en cours, c'est-à-dire ce pour quoi on
-        // ouvre la page. Le fil redevient parcourable quand l'archive grossit.
-        const compact = compactRule === 'all' || (compactRule === 'auto' && (state === 'past' || year !== thisYear))
+        // Forme compacte pour tout ce qui n'est pas imminent : le passé, et les
+        // années autres que `fullYear` (cf. plus haut). Le fil reste
+        // parcourable quand l'archive et les saisons lointaines grossissent.
+        const compact = timeline && (state === 'past' || year !== fullYear)
+        // Le titre d'année coiffe ses lignes : « 2027 » au-dessus des lignes de
+        // 2027. Le repère « aujourd'hui » appartient à l'année en cours : posé
+        // SOUS son titre quand la première ligne passée est de cette année-là,
+        // au-dessus du titre suivant sinon (la ligne passée est plus ancienne).
+        // L'erreur d'origine le posait toujours avant le titre, donc dans le
+        // bloc de l'année d'au-dessus.
+        const todayInYear = year >= thisYear
+        // L'année en cours n'a aucune ligne (du futur au-dessus, du passé plus
+        // ancien en dessous) : son titre n'existerait nulle part, et le repère se
+        // lirait dans l'année d'au-dessus. On le pose seul, juste avant lui.
+        const prevYear = i > 0 ? String(rows[i - 1].date_end || rows[i - 1].date_start).slice(0, 4) : null
+        const gapYearMark = firstPast && year < thisYear && (prevYear === null || prevYear > thisYear)
+        // Sans passé, le repère ferme le fil. Si la dernière ligne est d'une
+        // année future, il tombait dans son bloc : titre de l'année en cours d'abord.
+        const tailYearMark = lastAhead && year > thisYear
+        const todayItem = (tail) => (
+          <li className={tail && !tailYearMark ? `${styles.todayMark} ${styles.todayMarkTail}` : styles.todayMark}>
+            <span>{t.todayMark}</span>
+          </li>
+        )
         return (
+          <Fragment key={c.id}>
+          {gapYearMark && yearItem(thisYear)}
+          {firstPast && !todayInYear && todayItem(false)}
+          {timeline && newYear && yearItem(year)}
+          {firstPast && todayInYear && todayItem(false)}
           <li
-            key={c.id}
+            data-row=""
             ref={i === anchorIdx ? anchorRef : undefined}
             // Les classes absentes sont filtrées : `styles.upcoming` n'existe pas
             // (l'état par défaut n'a pas de style propre) et interpolait la
@@ -171,10 +195,6 @@ export default function CompetitionRibbon({
               compact && styles.compact,
             ].filter(Boolean).join(' ')}
           >
-            {firstPast && (
-              <p className={styles.todayMark}><span>{t.todayMark}</span></p>
-            )}
-            {showYears && newYear && <p className={styles.year}><span>{year}</span></p>}
             <span className={styles.row}>
             {/* `RemoteLogo` retombe sur les initiales quand le fichier a disparu du
                 bucket : un `<img>` brut laissait une case vide, et la ligne perdait
@@ -214,14 +234,22 @@ export default function CompetitionRibbon({
               )}
             </Link>
             </span>
-            {lastAhead && (
-              <p className={`${styles.todayMark} ${styles.todayMarkTail}`}>
-                <span>{t.todayMark}</span>
-              </p>
-            )}
           </li>
+          {tailYearMark && yearItem(thisYear)}
+          {lastAhead && todayItem(true)}
+          </Fragment>
         )
       })}
     </ol>
   )
 }
+
+// Le titre d'une année : une entrée à part entière de la liste, enfant direct
+// du ruban — c'est ce qui lui permet de rester COLLÉ sous la barre de navigation
+// pendant tout le défilement (un `sticky` ne colle que dans son parent, et
+// l'entrée d'une ligne ne fait qu'une ligne de haut). Le titre suivant, plus
+// bas dans le DOM, se pose par-dessus en arrivant : on lit toujours l'année
+// que l'on parcourt.
+const yearItem = (year) => (
+  <li className={styles.year}><span>{year}</span></li>
+)
