@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 // copies divergentes produiraient des URLs de sitemap différentes des canonical.
 import { competitionPath, slugify } from '../src/lib/competitionDates.js'
 import { tourPath, FEDERAL_PATH } from '../src/lib/competitionAssets.js'
+import { campPath, campSeasonHref, campYear, CAMPS_PATH } from '../src/lib/camps.js'
 import { writeFileSync, mkdirSync, existsSync } from 'fs'
 
 dotenv.config({ path: '.env.local' })
@@ -26,6 +27,7 @@ const staticRoutes = [
   { url: '/quiz',    priority: 0.6, changefreq: 'weekly' },
   { url: '/contact', priority: 0.6, changefreq: 'weekly' },
   { url: '/competitions', priority: 0.7, changefreq: 'weekly' },
+  { url: CAMPS_PATH,       priority: 0.7, changefreq: 'weekly' },
   // Statique, contrairement aux circuits : la page existe même sans compétition
   // fédérale publiée — elle dit alors qu'aucune n'est annoncée.
   { url: FEDERAL_PATH,    priority: 0.5, changefreq: 'weekly' },
@@ -129,7 +131,31 @@ async function fetchDynamicRoutes() {
     changefreq: 'weekly',
   }))
 
-  return [...figureRoutes, ...competitionRoutes, ...tourRoutes]
+  // Camps publiés : même schéma que les compétitions. Une page par saison
+  // (année de rattachement), dérivée des camps — il n'existe pas de table
+  // « saison ». La saison en cours n'est listée que sous `/camps` (route
+  // statique) : `campSeasonHref` est la même règle de canonique que la page.
+  const { data: camps, error: campErr } = await supabase
+    .from('camps')
+    .select('id, name, date_start, date_end')
+    .eq('published', true)
+    .limit(MAX_ROWS)
+  if (campErr) throw campErr
+  avertirSiPlafondAtteint(camps, 'camps')
+
+  const campRoutes = (camps || []).map(c => ({
+    url: campPath(c),
+    priority: 0.6,
+    changefreq: 'weekly',
+  }))
+  const campSeasonYears = [...new Set((camps || []).map(campYear).filter(Boolean))].sort()
+  const campSeasonRoutes = campSeasonYears
+    // Lambda explicite : `map` passerait l'index comme second argument (`now`).
+    .map(y => campSeasonHref(y))
+    .filter(url => url !== CAMPS_PATH)
+    .map(url => ({ url, priority: 0.6, changefreq: 'weekly' }))
+
+  return [...figureRoutes, ...competitionRoutes, ...tourRoutes, ...campRoutes, ...campSeasonRoutes]
 }
 
 function renderSitemap(routes) {

@@ -182,6 +182,44 @@ CREATE TABLE public.competition_submissions (
                                      created_at timestamp with time zone NOT NULL DEFAULT now(),
                                      CONSTRAINT competition_submissions_pkey PRIMARY KEY (id)
 );
+CREATE TABLE public.camps (
+                                     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+                                     name text NOT NULL CHECK (char_length(name) >= 1 AND char_length(name) <= 160),
+                                     date_start date NOT NULL,
+                                     date_end date,
+                                     date_precision text NOT NULL DEFAULT 'day'::text CHECK (date_precision = ANY (ARRAY['day'::text, 'year'::text])),
+                                     wakepark text CHECK (char_length(wakepark) <= 160),
+                                     cancelled boolean NOT NULL DEFAULT false,
+                                     info_url text CHECK (char_length(info_url) <= 500),
+                                     entry_url text CHECK (char_length(entry_url) <= 500),
+                                     organiser_instagram_url text CHECK (char_length(organiser_instagram_url) <= 500),
+                                     wakepark_url text CHECK (char_length(wakepark_url) <= 500),
+                                     poster_path text CHECK (char_length(poster_path) <= 500),
+                                     logo_path text CHECK (char_length(logo_path) <= 500),
+                                     published boolean NOT NULL DEFAULT true,
+                                     created_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     updated_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     CONSTRAINT camps_pkey PRIMARY KEY (id),
+                                     CONSTRAINT camps_dates_ordered CHECK (date_end IS NULL OR date_end >= date_start),
+                                     CONSTRAINT camps_year_is_dec31 CHECK (date_precision <> 'year'::text OR (EXTRACT(month FROM date_start) = 12 AND EXTRACT(day FROM date_start) = 31 AND date_end IS NULL)),
+                                     CONSTRAINT camps_urls_http CHECK (coalesce(info_url, 'https://'::text) ~* '^https?://'::text AND coalesce(entry_url, 'https://'::text) ~* '^https?://'::text AND coalesce(organiser_instagram_url, 'https://'::text) ~* '^https?://'::text AND coalesce(wakepark_url, 'https://'::text) ~* '^https?://'::text)
+);
+CREATE TABLE public.camp_submissions (
+                                     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+                                     name text NOT NULL CHECK (char_length(name) >= 2 AND char_length(name) <= 160),
+                                     date_text text NOT NULL CHECK (char_length(date_text) >= 2 AND char_length(date_text) <= 80),
+                                     url text CHECK (url IS NULL OR (char_length(url) <= 500 AND url ~* '^https?://')),
+                                     status text NOT NULL DEFAULT 'pending'::text CHECK (status = ANY (ARRAY['pending'::text, 'handled'::text, 'rejected'::text])),
+                                     created_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     CONSTRAINT camp_submissions_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.camp_views (
+                                     camp_id bigint NOT NULL,
+                                     day date NOT NULL DEFAULT CURRENT_DATE,
+                                     views integer NOT NULL DEFAULT 0,
+                                     CONSTRAINT camp_views_pkey PRIMARY KEY (camp_id, day),
+                                     CONSTRAINT camp_views_camp_id_fkey FOREIGN KEY (camp_id) REFERENCES public.camps(id) ON DELETE CASCADE
+);
 CREATE TABLE public.page_routes (
                                      path text NOT NULL,
                                      label text NOT NULL,

@@ -6,7 +6,7 @@ import Icon from '../../components/Icon'
 
 export default function AdminDashboard() {
   const navigate = useNavigate()
-  const [stats, setStats] = useState({ figures: 0, videos: 0, submissions: 0, takedowns: 0, videoPct: 0, instaNoThumb: 0, runs: 0, noVideo: 0, noUpload: 0, competitions: 0, compSubmissions: 0, vues30: 0 })
+  const [stats, setStats] = useState({ figures: 0, videos: 0, submissions: 0, takedowns: 0, videoPct: 0, instaNoThumb: 0, runs: 0, noVideo: 0, noUpload: 0, competitions: 0, compSubmissions: 0, camps: 0, campSubmissions: 0, vues30: 0 })
 
   useEffect(() => {
     Promise.all([
@@ -23,7 +23,9 @@ export default function AdminDashboard() {
       supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('published', true),
       supabase.from('competition_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.rpc('view_stats_totals'),
-    ]).then(([f, v, sub, t, hs, insta, thumbs, runs, nv, nu, comp, compSub, vues]) => {
+      supabase.from('camps').select('id', { count: 'exact', head: true }).eq('published', true),
+      supabase.from('camp_submissions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ]).then(([f, v, sub, t, hs, insta, thumbs, runs, nv, nu, comp, compSub, vues, camps, campSub]) => {
       const row = hs.data?.[0]
       const videoPct = row && row.total_figures > 0
         ? Math.round((row.figures_with_video / row.total_figures) * 100)
@@ -51,6 +53,8 @@ export default function AdminDashboard() {
         competitions: comp.count || 0,
         compSubmissions: compSub.count || 0,
         vues30: vues.data?.[0]?.views_30d || 0,
+        camps: camps.count || 0,
+        campSubmissions: campSub.count || 0,
       })
     })
   }, [])
@@ -61,6 +65,7 @@ export default function AdminDashboard() {
     { label: 'Vidéos', value: stats.videos, icon: 'video', action: () => navigate('/admin/videos') },
     { label: 'Figures avec vidéo', value: `${stats.videoPct}%`, icon: 'video', action: () => navigate('/admin/no-videos') },
     { label: 'Compétitions publiées', value: stats.competitions, icon: 'calendar-event', action: () => navigate('/admin/competitions') },
+    { label: 'Camps publiés', value: stats.camps, icon: 'sun', action: () => navigate('/admin/camps') },
     { label: 'Runs sauvegardés', value: stats.runs, icon: 'list', action: () => navigate('/admin/compositions') },
     // Vues de TRICKS seulement, pas le cumul avec `page_views` : ce dernier
     // compteur a démarré le 2026-09-12, et l'additionner ferait monter la
@@ -76,6 +81,7 @@ export default function AdminDashboard() {
     { label: 'Retraits en attente', value: stats.takedowns, icon: 'flag', action: () => navigate('/admin/takedowns') },
     { label: 'Soumissions vidéo', value: stats.submissions, icon: 'inbox', action: () => navigate('/admin/submissions') },
     { label: 'Soumissions compétition', value: stats.compSubmissions, icon: 'calendar-event', action: () => navigate('/admin/competition-submissions') },
+    { label: 'Soumissions camp', value: stats.campSubmissions, icon: 'sun', action: () => navigate('/admin/camp-submissions') },
   ]
 
   const renderTile = (t, tone) => (

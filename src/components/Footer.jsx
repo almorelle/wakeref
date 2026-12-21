@@ -26,6 +26,7 @@ export default function Footer() {
           <Link to="/figures">{tr.figures}</Link>
           <Link to="/quiz">{tr.quiz}</Link>
           <Link to="/competitions">{tr.competitions.title}</Link>
+          <Link to="/camps">{tr.camps.title}</Link>
           <Link to="/composition">{tr.compo}</Link>
           <Link to="/entrainement-juge">{tr.judge.nav}</Link>
         </nav>
@@ -35,6 +36,7 @@ export default function Footer() {
           <Link to="/contact">{tr.contact}</Link>
           <Link to="/submit">{tr.ctaButton}</Link>
           <Link to="/competitions/proposer">{tr.submitComp.title}</Link>
+          <Link to="/camps/proposer">{tr.submitCamp.title}</Link>
           <Link to="/legal">{tr.footerLegal}</Link>
           <Link to="/terms">{tr.footerTerms}</Link>
           <Link to="/privacy">{tr.footerPrivacy}</Link>

@@ -52,6 +52,8 @@ export default function AdminLayout() {
     { to: '/admin/parcours',      icon: 'arrow-zig-zag',     label: 'Parcours'              },
     { to: '/admin/competitions',  icon: 'calendar-event',    label: 'Compétitions'          },
     { to: '/admin/competition-submissions', icon: 'inbox',   label: 'Propositions'          },
+    { to: '/admin/camps',         icon: 'sun',               label: 'Camps'                },
+    { to: '/admin/camp-submissions', icon: 'inbox',          label: 'Propositions camps'   },
     { to: '/admin/no-videos',     icon: 'video-off',         label: 'À compléter'           },
     { to: '/admin/vues',          icon: 'eye',               label: 'Vues'                  },
     { to: '/admin/special',       icon: 'eye-off',           label: 'Spécial'               },

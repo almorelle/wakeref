@@ -12,6 +12,8 @@
      0024 : `competition_views` compte chaque fiche par id de compétition. On
      l'avait d'abord agrégé ici, au motif que le slug est décoratif — mais l'URL
      porte aussi l'id, qui lui est stable.
+   - `/camps/:id` est absent dès l'origine (migration 0028) : `camp_views`
+     compte chaque fiche de camp par id, sur le même modèle.
 
    Dans les deux cas, garder le motif ferait doublon avec un total déjà
    calculable, et deux chiffres du même nom qui ne coïncident pas est la pire
@@ -35,6 +37,9 @@ export const PAGE_ROUTES = [
   { path: '/competitions/proposer',     label: 'Proposer une compétition'  },
   { path: '/competitions/federales',    label: 'Compétitions fédérales'    },
   { path: '/competitions/circuit/:slug', label: 'Page de circuit'          },
+  { path: '/camps',                     label: 'Camps — saison en cours'   },
+  { path: '/camps/saison/:year',        label: 'Camps — autre saison'      },
+  { path: '/camps/proposer',            label: 'Proposer un camp'          },
   { path: '/composition',               label: 'Compo'                     },
   { path: '/composition/:id',           label: 'Run partagé'               },
   { path: '/entrainement-juge',         label: 'Entraînement juge'         },
@@ -55,6 +60,8 @@ export const LABELS = Object.fromEntries(PAGE_ROUTES.map(r => [r.path, r.label])
 const PARAMETRES = [
   { re: /^\/competitions\/circuit\/[^/]+$/, path: '/competitions/circuit/:slug' },
   { re: /^\/composition\/[^/]+$/,           path: '/composition/:id'            },
+  // Quatre chiffres seulement : `/camps/saison/abc` rend un 404, rien à compter.
+  { re: /^\/camps\/saison\/\d{4}$/,         path: '/camps/saison/:year'         },
 ]
 
 const FIXES = new Set(PAGE_ROUTES.map(r => r.path).filter(p => !p.includes(':')))

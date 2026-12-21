@@ -1,0 +1,26 @@
+/* Propre aux camps : le sélecteur de saisons. Tout le reste de la page
+   (titre, sous-titre, état vide) vient de `Competitions.module.css`, pour que
+   les deux agendas ne puissent pas dériver l'un de l'autre. */
+.seasons { margin-top: 1.25rem; }
+.seasons ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.season,
+.seasonCurrent {
+  display: inline-block;
+  padding: .3rem .75rem;
+  border: 1px solid var(--c-muted);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--c-muted);
+  text-decoration: none;
+}
+.seasonCurrent {
+  color: var(--c-text);
+  border-color: var(--c-accent);
+}

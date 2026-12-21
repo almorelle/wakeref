@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { SportBadge } from '../../components/Badges'
 import { competitionPath, formatCompetitionDate } from '../../lib/competitionDates'
+import { campPath } from '../../lib/camps'
 import styles from './AdminViews.module.css'
 
 /* Lecture des trois compteurs maison : `figure_views` (figure, jour), alimenté
@@ -201,8 +202,12 @@ export default function AdminViews() {
       supabase.rpc('page_view_stats'),
       supabase.rpc('page_view_span'),
       supabase.rpc('competition_view_stats'),
-    ]).then(([totaux, mois, top30, top365, jamais, pages, span, comps]) => {
+      supabase.rpc('camp_view_stats'),
+    ]).then(([totaux, mois, top30, top365, jamais, pages, span, comps, camps]) => {
       if (annule) return
+      // `camps` est volontairement hors de ce contrôle : sa migration (0028) est
+      // la plus récente, et son absence ne doit pas masquer tout l'écran — la
+      // section Camps le dit pour elle seule.
       const ko = [totaux, mois, top30, top365, jamais, pages, span, comps].find(r => r.error)
       if (ko) {
         // Deux échecs ont une cause connue et une réponse précise, qui valent
@@ -224,6 +229,10 @@ export default function AdminViews() {
         pages: pages.data || [],
         span: span.data?.[0] || null,
         comps: comps.data || [],
+        camps: camps.error ? null : (camps.data || []),
+        campsErreur: camps.error
+          ? (camps.error.code === 'PGRST202' || camps.error.code === '42501' ? 'migration' : camps.error.message)
+          : null,
       })
       setLoading(false)
     })
@@ -245,7 +254,7 @@ export default function AdminViews() {
     )
   }
 
-  const { totaux, mois, top30, top365, jamais, pages, span, comps } = data
+  const { totaux, mois, top30, top365, jamais, pages, span, comps, camps, campsErreur } = data
   const debut = totaux?.first_day ? dateLocale(totaux.first_day) : null
   const debutPages = span?.first_day ? dateLocale(span.first_day) : null
 
@@ -263,6 +272,21 @@ export default function AdminViews() {
     ),
   }))
   const compsJamais = compItems.filter(c => Number(c.views_total) === 0)
+
+  const campItems = (camps || []).map(c => ({
+    key: c.camp_id,
+    nom: c.name,
+    to: campPath({ id: c.camp_id, name: c.name }),
+    views_30d: c.views_30d,
+    views_total: c.views_total,
+    extra: (
+      <>
+        <span className={styles.topMeta}>{formatCompetitionDate(c, 'fr')}</span>
+        {c.cancelled && <span className={styles.brouillon}>annulé</span>}
+      </>
+    ),
+  }))
+  const campsJamais = campItems.filter(c => Number(c.views_total) === 0)
 
   // Un motif paramétré (`/composition/:id`) ne mène nulle part : pas de lien.
   const pageItems = pages.map(p => ({
@@ -300,7 +324,7 @@ export default function AdminViews() {
           {debutPages ? `le ${dateCourte.format(debutPages)}` : 'à la mise en service'} —
           il ne remonte donc pas aussi loin. Ce sont des routes, pas des adresses :
           les runs partagés ou les pages de circuit comptent sur une seule ligne.
-          Les fiches de tricks et de compétitions n’y figurent pas, elles ont leur
+          Les fiches de tricks, de compétitions et de camps n’y figurent pas, elles ont leur
           propre mesure plus bas.
         </p>
       </section>
@@ -428,6 +452,45 @@ export default function AdminViews() {
                 Compétitions jamais ouvertes <span className={styles.compteur}>{compsJamais.length}</span>
               </p>
               <JamaisVues items={compsJamais} />
+            </section>
+          )}
+        </>
+      )}
+
+      <section className={styles.section}>
+        <h2 className={styles.groupe}>Camps</h2>
+        <p className={styles.note}>
+          Comptés par id, comme les compétitions : renommer un camp ne remet pas
+          son compteur à zéro. Les pages de liste (saisons, formulaire) sont dans
+          « Pages du site » plus haut.
+        </p>
+      </section>
+      {campsErreur ? (
+        <p className={styles.erreur}>
+          {campsErreur === 'migration'
+            ? 'Le compteur des camps n’est pas encore en base. Exécute scripts/migrations/0028-camp-views.sql dans l’éditeur SQL Supabase, puis recharge.'
+            : `Lecture impossible : ${campsErreur}`}
+        </p>
+      ) : campItems.length === 0 ? (
+        <Vide>Aucun camp publié.</Vide>
+      ) : (
+        <>
+          <div className={styles.duo}>
+            <section className={styles.section}>
+              <p className="section-title">Top 30 jours</p>
+              <ListeTop items={classer(campItems, 'views_30d')} />
+            </section>
+            <section className={styles.section}>
+              <p className="section-title">Depuis le début</p>
+              <ListeTop items={classer(campItems, 'views_total')} />
+            </section>
+          </div>
+          {campsJamais.length > 0 && (
+            <section className={styles.section}>
+              <p className="section-title">
+                Camps jamais ouverts <span className={styles.compteur}>{campsJamais.length}</span>
+              </p>
+              <JamaisVues items={campsJamais} />
             </section>
           )}
         </>

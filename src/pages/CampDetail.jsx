@@ -1,0 +1,217 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { useT } from '../i18n/useT'
+import { useLanguage } from '../contexts/language-context'
+import { competitionState, formatCompetitionDate, idFromParam, dateSegments } from '../lib/competitionDates'
+import { CAMP_DETAIL_COLS, CAMP_LIST_COLS, CAMPS_PATH, campPath, campSeasonHref, campYear } from '../lib/camps'
+import { useTrackCampView } from '../hooks/useTrackCampView'
+import SEO from '../components/SEO'
+import Icon from '../components/Icon'
+import NotFound from './NotFound'
+import RemoteLogo from '../components/RemoteLogo'
+// Mêmes styles que la fiche compétition : un seul fichier, aucune dérive possible.
+import styles from './CompetitionDetail.module.css'
+
+// Les liens sont en deux groupes, comme pour une compétition : l'inscription,
+// seule chose actionnable, est en grand ; le reste est dessous.
+const PRIMARY = [
+  { key: 'entry_url', labelKey: 'entry', icon: 'send' },
+]
+const SECONDARY = [
+  { key: 'info_url',                labelKey: 'info',         icon: 'info-circle' },
+  { key: 'organiser_instagram_url', labelKey: 'organiser',    icon: 'home'        },
+  { key: 'wakepark_url',            labelKey: 'wakeparkLink', icon: 'link', tape: 'wakepark' },
+]
+
+// Le composant est re-monté à chaque changement d'URL (`key`) : passer d'une
+// fiche suggérée à une autre repart d'un état propre, sans setState synchrone.
+export default function CampDetailRoute() {
+  const { idSlug } = useParams()
+  return <CampDetail key={idSlug} idSlug={idSlug} />
+}
+
+function CampDetail({ idSlug }) {
+  const id = idFromParam(idSlug)
+  const tr = useT()
+  const { lang } = useLanguage()
+  const navigate = useNavigate()
+  // Venu d'une saison du fil, « ← Camps » revient en arrière au lieu d'ouvrir
+  // une page neuve, et retrouve la position de défilement.
+  const fromAgenda = (useLocation().state?.from || '').startsWith(CAMPS_PATH)
+  const [camp, setCamp] = useState(null)
+  const [siblings, setSiblings] = useState([])
+  const [loading, setLoading] = useState(!!id)
+  // Distingué de « introuvable » : un incident réseau ne doit pas afficher un 404
+  // (avec son noindex) sur une URL bien vivante.
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (!id) return
+    let cancelled = false
+    ;(async () => {
+      const { data, error } = await supabase.from('camps')
+        .select(CAMP_DETAIL_COLS).eq('id', id).eq('published', true).single()
+      if (cancelled) return
+      // PGRST116 = aucune ligne : seul cas qui est vraiment un 404.
+      if (error && error.code !== 'PGRST116') { setFailed(true); setLoading(false); return }
+      if (!data) { setLoading(false); return }
+      setCamp(data)
+      setLoading(false)
+
+      // Suggestions : même SAISON que la liste — l'année de fin (`campYear`).
+      // Un camp du 28 décembre au 2 janvier commence l'année d'avant : la
+      // requête ouvre donc sa fenêtre un an plus tôt, et le filtre tranche.
+      const year = campYear(data)
+      const { data: sib, error: sErr } = await supabase.from('camps')
+        .select(CAMP_LIST_COLS)
+        .eq('published', true)
+        .gte('date_start', `${Number(year) - 1}-01-01`).lte('date_start', `${year}-12-31`)
+        .neq('id', id).order('date_start').order('id')
+      if (cancelled) return
+      if (!sErr) setSiblings((sib || []).filter(s => campYear(s) === year))
+    })()
+    return () => { cancelled = true }
+  }, [id])
+
+  // Compté une fois la fiche trouvée, jamais sur un 404 ni pendant le
+  // chargement. Avant les retours anticipés : règle des hooks.
+  useTrackCampView(camp?.id ?? null)
+
+  if (loading) return <span className="spinner" role="status" aria-label={tr.camps.loading} />
+  if (failed) return <p className={styles.loadError}>{tr.camps.loadError}</p>
+  if (!camp) return <NotFound />
+
+  const state = competitionState(camp)
+  const isYear = camp.date_precision === 'year'
+  const when = formatCompetitionDate(camp, lang)
+  // Chaque description porte la date dans SA langue (cf. CompetitionDetail).
+  const suffixFr = formatCompetitionDate(camp, 'fr') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
+  const suffixEn = formatCompetitionDate(camp, 'en') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
+  const missing = state === 'past' ? tr.camps.notAvailable : tr.camps.tbd
+
+  return (
+    <div className={styles.page}>
+      <SEO
+        titleFr={camp.name}
+        titleEn={camp.name}
+        descriptionFr={`${suffixFr}. Infos et inscription du camp.`}
+        descriptionEn={`${suffixEn}. Info and sign-up for the camp.`}
+        path={campPath(camp)}
+      />
+
+      <div className={styles.back}>
+        {/* Vers la saison DU camp, pas la saison en cours : un camp 2027 ouvert
+            par lien partagé en décembre 2026 renvoyait sinon sur une saison
+            vide. Venu du fil, c'est un retour arrière (position conservée). */}
+        <Link
+          to={campSeasonHref(campYear(camp))}
+          className="btn btn-ghost btn-sm"
+          onClick={(e) => {
+            if (!fromAgenda || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+            e.preventDefault()
+            navigate(-1)
+          }}
+        >
+          <Icon name="arrow-left" /> {tr.camps.title}
+        </Link>
+      </div>
+
+      <header className={styles.masthead}>
+        {camp.poster_path && (
+          <div className={styles.posterWrap}>
+            {/* `eager` : l'affiche est en tête de page, la différer la retarderait. */}
+            <RemoteLogo path={camp.poster_path} imgClassName={styles.poster} eager />
+          </div>
+        )}
+        <p className={styles.when}>
+          {dateSegments(when, lang).map((seg, n) => (
+            <span key={n} className={seg.isMonth ? styles.month : undefined}>{seg.text}</span>
+          ))}
+          {isYear && <span className={styles.fuzzy}>{tr.camps.dateTbd}</span>}
+        </p>
+        <h1 className={`${styles.title} ${camp.cancelled ? styles.struck : ''}`}>{camp.name}</h1>
+        {(state === 'live' || camp.cancelled) && (
+          <p className={styles.meta}>
+            {state === 'live' && !isYear && (
+              <span className={styles.liveTag}><span className={styles.dot} aria-hidden="true" />{tr.camps.live}</span>
+            )}
+            {camp.cancelled && <span className={styles.cancelledTag}>{tr.camps.cancelled}</span>}
+          </p>
+        )}
+      </header>
+
+      {/* Un lien absent s'affiche « à venir » plutôt que de disparaître : le vide
+          annoncé donne rendez-vous, le vide muet fait partir. */}
+      <section className={styles.section}>
+        <h2 className={styles.h2}>{tr.camps.linksTitle}</h2>
+        <ul className={styles.primary} role="list">
+          {PRIMARY.map(l => {
+            const url = camp[l.key]
+            return (
+              <li key={l.key} className={url ? styles.onNow : styles.offNow}>
+                {url ? (
+                  <a href={url} target="_blank" rel="noopener noreferrer">
+                    <Icon name={l.icon} size={20} />
+                    <span>{tr.camps.links[l.labelKey]}</span>
+                    <Icon name="external-link" size={15} className={styles.ext} />
+                  </a>
+                ) : (
+                  <span>
+                    <Icon name={l.icon} size={20} />
+                    <span>{tr.camps.links[l.labelKey]}</span>
+                    <span className={styles.tbd}>{missing}</span>
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+
+        <ul className={styles.links} role="list">
+          {SECONDARY.map(l => {
+            const url = camp[l.key]
+            return (
+              <li key={l.key} className={url ? styles.linkOn : styles.linkOff}>
+                {url ? (
+                  <a href={url} target="_blank" rel="noopener noreferrer">
+                    <Icon name={l.icon} size={17} />
+                    <span>{tr.camps.links[l.labelKey]}</span>
+                    {l.tape && camp[l.tape] && <span className={styles.tape}>{camp[l.tape]}</span>}
+                    <Icon name="external-link" size={14} className={styles.ext} />
+                  </a>
+                ) : (
+                  <span>
+                    <Icon name={l.icon} size={17} />
+                    <span>{tr.camps.links[l.labelKey]}</span>
+                    {/* Le nom du parc porte l'étiquette du lien : sans lui, il
+                        disparaîtrait de la page alors qu'il figure en méta. */}
+                    {l.tape && camp[l.tape] && <span className={styles.tape}>{camp[l.tape]}</span>}
+                    <span className={styles.tbd}>{missing}</span>
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      {siblings.length > 0 && (
+        <section className={styles.section}>
+          <h2 className={styles.h2}>{tr.camps.alsoTitle.replace('{year}', campYear(camp))}</h2>
+          <ul className={styles.siblings} role="list">
+            {siblings.map(s => (
+              <li key={s.id}>
+                <Link to={campPath(s)}>
+                  <span className={styles.sibWhen}>{formatCompetitionDate(s, lang)}</span>
+                  <span className={s.cancelled ? styles.struck : undefined}>{s.name}</span>
+                  {s.cancelled && <span className={styles.cancelledTag}>{tr.camps.cancelled}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}

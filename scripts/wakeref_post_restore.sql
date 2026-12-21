@@ -1087,3 +1087,206 @@ grant execute on function public.page_view_span()                       to authe
 grant execute on function public.track_competition_view(bigint)         to anon, authenticated;
 grant execute on function public.competition_view_stats()               to authenticated;
 grant execute on function public.recent_video_figures(integer)          to anon, authenticated;
+
+-- ────────────────────────────────────────────────────────────
+-- 9. CAMPS (migration 0027) — camps de wakeboard
+-- ────────────────────────────────────────────────────────────
+-- Recopie de scripts/migrations/0027-camps.sql (tables, RLS, grants, trigger).
+-- Idempotent : rejouable sur une base restaurée.
+
+-- ── camps ────────────────────────────────────────────────────────────────────
+create table if not exists public.camps (
+  id                       bigint generated always as identity primary key,
+  name                     text        not null check (char_length(name) between 1 and 160),
+  date_start               date        not null,
+  date_end                 date,                 -- null = camp d'un seul jour
+  date_precision           text        not null default 'day'
+                             check (date_precision in ('day', 'year')),
+  wakepark                 text        check (char_length(wakepark) <= 160),
+  cancelled                boolean     not null default false,
+  info_url                 text        check (char_length(info_url) <= 500),
+  entry_url                text        check (char_length(entry_url) <= 500),
+  organiser_instagram_url  text        check (char_length(organiser_instagram_url) <= 500),
+  wakepark_url             text        check (char_length(wakepark_url) <= 500),
+  poster_path              text        check (char_length(poster_path) <= 500),  -- bucket `videos`, préfixe camps/
+  logo_path                text        check (char_length(logo_path) <= 500),    -- idem, repère dans le fil
+  published                boolean     not null default true,
+  created_at               timestamptz not null default now(),
+  updated_at               timestamptz not null default now(),
+  constraint camps_dates_ordered check (date_end is null or date_end >= date_start),
+  constraint camps_year_is_dec31 check (
+    date_precision <> 'year'
+    or (extract(month from date_start) = 12 and extract(day from date_start) = 31 and date_end is null)
+  ),
+  constraint camps_urls_http check (
+    coalesce(info_url, 'https://')                ~* '^https?://' and
+    coalesce(entry_url, 'https://')               ~* '^https?://' and
+    coalesce(organiser_instagram_url, 'https://') ~* '^https?://' and
+    coalesce(wakepark_url, 'https://')            ~* '^https?://'
+  )
+);
+
+create index if not exists camps_date_start_idx on public.camps (date_start desc);
+
+drop trigger if exists camps_updated_at on public.camps;
+create trigger camps_updated_at
+  before update on public.camps
+  for each row execute procedure public.set_updated_at();
+
+alter table public.camps enable row level security;
+
+drop policy if exists "Lecture publique camps" on public.camps;
+drop policy if exists "Ecriture admin camps"   on public.camps;
+
+create policy "Lecture publique camps"
+  on public.camps for select using (published = true);
+create policy "Ecriture admin camps"
+  on public.camps for all
+  using ((select auth.role()) = 'authenticated')
+  with check ((select auth.role()) = 'authenticated');
+
+grant select on public.camps to anon, authenticated;
+grant insert, update, delete on public.camps to authenticated;
+
+-- ── camp_submissions ─────────────────────────────────────────────────────────
+-- Boîte publique « il me manque un camp ». Même forme que competition_submissions
+-- (cf. 0019) : rien n'est publié automatiquement, la ligne atterrit dans la file
+-- admin. Trois champs, `date_text` libre.
+create table if not exists public.camp_submissions (
+  id          bigint      generated always as identity primary key,
+  name        text        not null check (char_length(name) between 2 and 160),
+  date_text   text        not null check (char_length(date_text) between 2 and 80),
+  url         text        check (url is null or (char_length(url) <= 500 and url ~* '^https?://')),
+  status      text        not null default 'pending'
+                            check (status in ('pending', 'handled', 'rejected')),
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists camp_submissions_created_idx
+  on public.camp_submissions (created_at desc);
+
+-- Plafond d'insertions, calqué sur competition_submissions (0019) : dix par
+-- minute, soixante par jour, GLOBAL (Postgres ne voit pas l'IP). AFTER ...
+-- FOR EACH STATEMENT pour qu'un insert en lot soit compté en entier.
+create or replace function public.camp_submissions_rate_limit()
+returns trigger
+language plpgsql security definer
+set search_path = public as $$
+declare
+  last_minute integer;
+  last_day    integer;
+begin
+  select count(*) filter (where created_at > now() - interval '1 minute'),
+         count(*) filter (where created_at > now() - interval '1 day')
+    into last_minute, last_day
+  from camp_submissions;
+
+  if last_minute > 10 or last_day > 60 then
+    raise exception 'Trop de propositions envoyées récemment. Réessaie plus tard.'
+      using errcode = 'PT429';
+  end if;
+
+  return null;
+end;
+$$;
+
+drop trigger if exists camp_submissions_rate_limit on public.camp_submissions;
+create trigger camp_submissions_rate_limit
+  after insert on public.camp_submissions
+  for each statement execute function public.camp_submissions_rate_limit();
+
+alter table public.camp_submissions enable row level security;
+
+drop policy if exists "Soumission publique camps"          on public.camp_submissions;
+drop policy if exists "Lecture admin camp_submissions"     on public.camp_submissions;
+drop policy if exists "Maj admin camp_submissions"         on public.camp_submissions;
+
+-- L'anon écrit et ne lit rien (même principe que competition_submissions).
+create policy "Soumission publique camps"
+  on public.camp_submissions for insert with check (true);
+create policy "Lecture admin camp_submissions"
+  on public.camp_submissions for select using ((select auth.role()) = 'authenticated');
+create policy "Maj admin camp_submissions"
+  on public.camp_submissions for update using ((select auth.role()) = 'authenticated');
+
+-- Grant PAR COLONNE pour l'anon (cf. 0019 et 0026) : il ne pose que les trois
+-- champs du formulaire, jamais created_at ni status.
+grant insert (name, date_text, url) on public.camp_submissions to anon;
+grant insert on public.camp_submissions to authenticated;
+grant select, update on public.camp_submissions to authenticated;
+
+
+-- ── camp_views + pages de liste (migration 0028) ──
+-- ── 1. camp_views ────────────────────────────────────────────────────────────
+-- `on delete cascade` : supprimer un camp emporte son historique de vues.
+create table if not exists public.camp_views (
+  camp_id  bigint  not null references public.camps(id) on delete cascade,
+  day      date    not null default current_date,
+  views    integer not null default 0,
+  primary key (camp_id, day)
+);
+
+create index if not exists camp_views_day_idx on public.camp_views (day);
+
+-- RLS : rien pour anon, lecture pour l'admin.
+alter table public.camp_views enable row level security;
+
+drop policy if exists "Lecture admin camp_views" on public.camp_views;
+create policy "Lecture admin camp_views" on public.camp_views
+  for select using ((select auth.role()) = 'authenticated');
+
+-- Une policy autorise des lignes, pas la table : sans ce grant, la RPC de
+-- lecture (qui n'est pas security definer) échoue en « permission denied ».
+grant select on public.camp_views to authenticated;
+
+-- Écriture : security definer, et seulement pour un camp PUBLIÉ. Un id inventé
+-- ou un brouillon ne font rien et ne disent rien.
+create or replace function public.track_camp_view(cid bigint)
+returns void
+language sql security definer
+set search_path = public as $$
+  insert into camp_views (camp_id, day, views)
+  select cid, current_date, 1
+  where exists (select 1 from camps where id = cid and published)
+  on conflict (camp_id, day) do update
+    set views = camp_views.views + 1;
+$$;
+
+-- Lecture admin : une ligne par camp publié, vu ou non. `date_precision` est
+-- renvoyée avec les dates, sinon un camp daté à l'année afficherait son
+-- 31 décembre de stockage. Pas de security definer (cf. 0022).
+create or replace function public.camp_view_stats()
+returns table(
+  camp_id        bigint,
+  name           text,
+  date_start     date,
+  date_end       date,
+  date_precision text,
+  cancelled      boolean,
+  views_30d      bigint,
+  views_total    bigint
+)
+language sql stable
+set search_path = public as $$
+  select c.id, c.name, c.date_start, c.date_end, c.date_precision, c.cancelled,
+         coalesce(sum(cv.views) filter (where cv.day > current_date - 30), 0)::bigint,
+         coalesce(sum(cv.views), 0)::bigint
+  from camps c
+  left join camp_views cv on cv.camp_id = c.id
+  where c.published
+  group by c.id
+  order by 8 desc, 7 desc, c.date_start;
+$$;
+
+grant execute on function public.track_camp_view(bigint) to anon, authenticated;
+grant execute on function public.camp_view_stats()       to authenticated;
+
+-- ── 2. Pages de liste dans page_views ────────────────────────────────────────
+-- La liste vit aussi côté JS (`src/lib/pageViews.js`) ;
+-- `node scripts/test-page-routes.mjs` échoue si les deux divergent.
+insert into public.page_routes (path, label) values
+  ('/camps',              'Camps — saison en cours'),
+  ('/camps/saison/:year', 'Camps — autre saison'),
+  ('/camps/proposer',     'Proposer un camp')
+on conflict (path) do nothing;
+

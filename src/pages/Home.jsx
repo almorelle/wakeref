@@ -387,6 +387,9 @@ export default function Home() {
     { to: '/figures', img: 'Catalogue', title: tr.tileCatalogTitle, sub: tr.tileCatalogSub },
     { to: '/quiz',    img: 'Quiz',      title: tr.tileQuizTitle,    sub: tr.tileQuizSub    },
     { to: '/competitions',      img: 'Competitions', title: tr.tileCompetitionsTitle, sub: tr.tileCompetitionsSub },
+    // `fallbackImg` : tant que `Camps.jpg` n'est pas déposé dans le bucket, la
+    // tuile reprend l'image des compétitions plutôt que d'afficher une image cassée.
+    { to: '/camps',             img: 'Camps', fallbackImg: 'Competitions', title: tr.tileCampsTitle, sub: tr.tileCampsSub },
     { to: '/composition',       img: 'Compo',     title: tr.tileCompoTitle,   sub: tr.tileCompoSub   },
     { to: '/entrainement-juge', img: 'Juge',      title: tr.tileJudgeTitle,   sub: tr.tileJudgeSub   },
   ]
@@ -529,6 +532,15 @@ export default function Home() {
                       src={storageUrl(`${MODULE_IMAGE_DIR}/${m.img}.jpg`)}
                       alt=""
                       loading="lazy"
+                      // Un seul repli, marqué sur l'élément : `onerror = null` ne
+                      // retire pas le gestionnaire de React, et une image de repli
+                      // absente elle aussi bouclerait sans ce garde.
+                      onError={m.fallbackImg ? (e) => {
+                        const img = e.currentTarget
+                        if (img.dataset.fallback) return
+                        img.dataset.fallback = '1'
+                        img.src = storageUrl(`${MODULE_IMAGE_DIR}/${m.fallbackImg}.jpg`)
+                      } : undefined}
                     />
                   </span>
                   <span className={styles.modBody}>

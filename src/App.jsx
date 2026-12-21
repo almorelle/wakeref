@@ -26,6 +26,9 @@ const CompetitionDetail = lazy(() => import('./pages/CompetitionDetail'))
 const SubmitCompetition = lazy(() => import('./pages/SubmitCompetition'))
 const TourCompetitions = lazy(() => import('./pages/TourCompetitions'))
 const FederalCompetitions = lazy(() => import('./pages/TourCompetitions').then(m => ({ default: m.FederalCompetitions })))
+const Camps = lazy(() => import('./pages/Camps'))
+const CampDetail = lazy(() => import('./pages/CampDetail'))
+const SubmitCamp = lazy(() => import('./pages/SubmitCamp'))
 const JudgeTraining = lazy(() => import('./pages/JudgeTraining'))
 // Saisie de run à la voix (outil juge) : route NON listée dans la Navbar,
 // chunk isolé → un visiteur lambda ne charge jamais ce code.
@@ -49,6 +52,9 @@ const AdminCompetitionSubmissions = lazy(() => import('./pages/admin/AdminCompet
 const AdminSpecial = lazy(() => import('./pages/admin/AdminSpecial'))
 const AdminViews = lazy(() => import('./pages/admin/AdminViews'))
 const CompetitionForm = lazy(() => import('./pages/admin/CompetitionForm'))
+const AdminCamps = lazy(() => import('./pages/admin/AdminCamps'))
+const AdminCampSubmissions = lazy(() => import('./pages/admin/AdminCampSubmissions'))
+const CampForm = lazy(() => import('./pages/admin/CampForm'))
 const AdminParcours = lazy(() => import('./pages/admin/AdminParcours'))
 const ParcoursSetup = lazy(() => import('./pages/admin/ParcoursSetup'))
 // Consommateur public d'un parcours partagé (hors Navbar, lazy) — comme le labo juge.
@@ -79,6 +85,14 @@ export default function App() {
                 n'en prend qu'un. Groupée ici pour rester lisible avec les autres. */}
             <Route path="/competitions/circuit/:slug" element={<TourCompetitions />} />
             <Route path="/competitions/:idSlug" element={<CompetitionDetail />} />
+            {/* Camps : même ordre de déclaration. `/camps/proposer` avant
+                `/camps/:idSlug`, sinon « proposer » serait lu comme un id. La
+                saison a deux segments (`/camps/saison/:year`), donc aucune
+                collision avec `:idSlug`, qui n'en prend qu'un. */}
+            <Route path="/camps" element={<Camps />} />
+            <Route path="/camps/saison/:year" element={<Camps />} />
+            <Route path="/camps/proposer" element={<SubmitCamp />} />
+            <Route path="/camps/:idSlug" element={<CampDetail />} />
             <Route path="/entrainement-juge" element={<JudgeTraining />} />
             <Route path="/entrainement-juge/voix" element={<JudgeVoice />} />
             <Route path="/contact" element={<Contact />} />
@@ -110,6 +124,10 @@ export default function App() {
             <Route path="competitions/new" element={<CompetitionForm />} />
             <Route path="competitions/:id/edit" element={<CompetitionForm />} />
             <Route path="competition-submissions" element={<AdminCompetitionSubmissions />} />
+            <Route path="camps" element={<AdminCamps />} />
+            <Route path="camps/new" element={<CampForm />} />
+            <Route path="camps/:id/edit" element={<CampForm />} />
+            <Route path="camp-submissions" element={<AdminCampSubmissions />} />
             <Route path="vues" element={<AdminViews />} />
             <Route path="special" element={<AdminSpecial />} />
           </Route>

@@ -116,6 +116,7 @@ export default function Navbar() {
     { to: '/figures', label: tr.figures    },
     { to: '/quiz',    label: tr.quiz       },
     { to: '/competitions',      label: tr.competitions.title },
+    { to: '/camps',             label: tr.camps.title },
     { to: '/composition',       label: tr.compo      },
     { to: '/entrainement-juge', label: tr.judge.nav  },
     { to: '/contact', label: tr.contact    },

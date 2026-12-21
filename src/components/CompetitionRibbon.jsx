@@ -36,9 +36,17 @@ let mountedOnce = false
  * `label` : ce que le lecteur d'écran annonce en entrant dans la liste. Sur une
  * page de circuit, « Compétitions » serait vrai mais inutile — c'est le nom du
  * circuit qui situe.
+ *
+ * `copy`, `toPath`, `suggestTo` : le même fil sert aussi les camps. Le
+ * vocabulaire (libellés), le chemin d'une fiche et la cible de la ligne « ? »
+ * sont passés par l'appelant ; par défaut, ce sont ceux des compétitions.
  */
-export default function CompetitionRibbon({ rows, suggest = false, timeline = true, label }) {
+export default function CompetitionRibbon({
+  rows, suggest = false, timeline = true, label,
+  copy, toPath = competitionPath, suggestTo = '/competitions/proposer',
+}) {
   const tr = useT()
+  const t = copy || tr.competitions
   const { lang } = useLanguage()
   const anchorRef = useRef(null)
   const navType = useNavigationType()
@@ -89,7 +97,7 @@ export default function CompetitionRibbon({ rows, suggest = false, timeline = tr
   return (
     /* `role="list"` : sous `list-style: none`, Safari/VoiceOver retire la
        sémantique de liste et n'annonce plus le nombre d'entrées. */
-    <ol className={styles.ribbon} role="list" aria-label={label || tr.competitions.title}>
+    <ol className={styles.ribbon} role="list" aria-label={label || t.title}>
       {suggest && (
         /* Première entrée du fil, au-dessus du premier millésime : on vient
            signaler une compétition à VENIR, et le futur est en haut. Même
@@ -104,12 +112,12 @@ export default function CompetitionRibbon({ rows, suggest = false, timeline = tr
               qui porte la grille — et il ne reçoit les clics que sur ses deux
               cellules pleines, jamais sur la colonne vide qui court sur toute
               la largeur de la page. */}
-          <Link to="/competitions/proposer" className={`${styles.row} ${styles.suggestRow}`}>
+          <Link to={suggestTo} className={`${styles.row} ${styles.suggestRow}`}>
             <span className={`${styles.node} ${styles.nodeEmpty} ${styles.suggestNode}`}>
               <span className={styles.suggestMark} aria-hidden="true">?</span>
             </span>
             <span className={styles.card}>
-              <span className={styles.name}>{tr.competitions.suggest}</span>
+              <span className={styles.name}>{t.suggest}</span>
             </span>
           </Link>
         </li>
@@ -154,7 +162,7 @@ export default function CompetitionRibbon({ rows, suggest = false, timeline = tr
             ].filter(Boolean).join(' ')}
           >
             {firstPast && (
-              <p className={styles.todayMark}><span>{tr.competitions.todayMark}</span></p>
+              <p className={styles.todayMark}><span>{t.todayMark}</span></p>
             )}
             {timeline && newYear && <p className={styles.year}><span>{year}</span></p>}
             <span className={styles.row}>
@@ -168,12 +176,12 @@ export default function CompetitionRibbon({ rows, suggest = false, timeline = tr
               emptyClassName={styles.nodeEmpty}
               fallback={<span className={styles.logoFallback} aria-hidden="true">{[...c.name].slice(0, 2).join('')}</span>}
             />
-            <Link to={competitionPath(c)} state={{ from: pathname }} className={styles.card}>
+            <Link to={toPath(c)} state={{ from: pathname }} className={styles.card}>
               <span className={styles.when}>
                 {dateSegments(formatCompetitionDate(c, lang), lang).map((seg, n) => (
                   <span key={n} className={seg.isMonth ? styles.month : undefined}>{seg.text}</span>
                 ))}
-                {isYear && <span className={styles.fuzzy}>{tr.competitions.dateTbd}</span>}
+                {isYear && <span className={styles.fuzzy}>{t.dateTbd}</span>}
               </span>
               <span className={styles.name}>{c.name}</span>
               {/* Une seule ligne de méta, que le scotch « en live » ferme : il
@@ -183,13 +191,13 @@ export default function CompetitionRibbon({ rows, suggest = false, timeline = tr
                   ni le circuit. */}
               {(!compact || c.cancelled || isLive) && (
                 <span className={styles.meta}>
-                  {c.cancelled && <span className={styles.cancelledTag}>{tr.competitions.cancelled}</span>}
+                  {c.cancelled && <span className={styles.cancelledTag}>{t.cancelled}</span>}
                   {!compact && c.wakepark && <span>{c.wakepark}</span>}
                   {!compact && c.tour_name && <span>{c.tour_name}</span>}
-                  {!compact && c.affiliation === 'federal' && <span>{tr.competitions.federal}</span>}
+                  {!compact && c.affiliation === 'federal' && <span>{t.federal}</span>}
                   {isLive && (
                     <span className={styles.liveTape}>
-                      <span className={styles.liveDot} aria-hidden="true" />{tr.competitions.live}
+                      <span className={styles.liveDot} aria-hidden="true" />{t.live}
                     </span>
                   )}
                 </span>
@@ -198,7 +206,7 @@ export default function CompetitionRibbon({ rows, suggest = false, timeline = tr
             </span>
             {lastAhead && (
               <p className={`${styles.todayMark} ${styles.todayMarkTail}`}>
-                <span>{tr.competitions.todayMark}</span>
+                <span>{t.todayMark}</span>
               </p>
             )}
           </li>
