@@ -13,12 +13,11 @@ import RemoteLogo from '../components/RemoteLogo'
 // Mêmes styles que la fiche compétition : un seul fichier, aucune dérive possible.
 import styles from './CompetitionDetail.module.css'
 
-// Les liens sont en deux groupes, comme pour une compétition : l'inscription,
-// seule chose actionnable, est en grand ; le reste est dessous.
-const PRIMARY = [
-  { key: 'entry_url', labelKey: 'entry', icon: 'send' },
-]
-const SECONDARY = [
+// Deux groupes, comme pour une compétition. En grand, les COACHS : c'est ce
+// qui distingue un camp d'un autre, et ils prennent la place que le live
+// occupe sur une compétition. Dessous, tous les liens — inscription comprise.
+const LINKS = [
+  { key: 'entry_url',               labelKey: 'entry',        icon: 'send'        },
   { key: 'info_url',                labelKey: 'info',         icon: 'info-circle' },
   { key: 'organiser_instagram_url', labelKey: 'organiser',    icon: 'home'        },
   { key: 'wakepark_url',            labelKey: 'wakeparkLink', icon: 'link', tape: 'wakepark' },
@@ -89,6 +88,9 @@ function CampDetail({ idSlug }) {
   const suffixFr = formatCompetitionDate(camp, 'fr') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
   const suffixEn = formatCompetitionDate(camp, 'en') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
   const missing = state === 'past' ? tr.camps.notAvailable : tr.camps.tbd
+  // Colonne JSONB (migration 0031) : défendue contre une valeur inattendue, la
+  // fiche ne doit pas tomber pour une liste mal formée.
+  const coaches = Array.isArray(camp.coaches) ? camp.coaches.filter(c => c?.name) : []
 
   return (
     <div className={styles.page}>
@@ -145,31 +147,36 @@ function CampDetail({ idSlug }) {
           annoncé donne rendez-vous, le vide muet fait partir. */}
       <section className={styles.section}>
         <h2 className={styles.h2}>{tr.camps.linksTitle}</h2>
-        <ul className={styles.primary} role="list">
-          {PRIMARY.map(l => {
-            const url = camp[l.key]
-            return (
-              <li key={l.key} className={url ? styles.onNow : styles.offNow}>
-                {url ? (
-                  <a href={url} target="_blank" rel="noopener noreferrer">
-                    <Icon name={l.icon} size={20} />
-                    <span>{tr.camps.links[l.labelKey]}</span>
-                    <Icon name="external-link" size={15} className={styles.ext} />
-                  </a>
-                ) : (
-                  <span>
-                    <Icon name={l.icon} size={20} />
-                    <span>{tr.camps.links[l.labelKey]}</span>
-                    <span className={styles.tbd}>{missing}</span>
-                  </span>
-                )}
-              </li>
-            )
-          })}
+        <ul className={`${styles.primary} ${styles.primaryPairs}`} role="list">
+          {coaches.length === 0 && (
+            <li className={styles.offNow}>
+              <span>
+                <Icon name="star" size={20} />
+                <span>{tr.camps.coaches}</span>
+                <span className={styles.tbd}>{missing}</span>
+              </span>
+            </li>
+          )}
+          {coaches.map((c, n) => (
+            <li key={n} className={styles.onNow}>
+              {c.instagram_url ? (
+                <a href={c.instagram_url} target="_blank" rel="noopener noreferrer">
+                  <Icon name="brand-instagram" size={20} />
+                  <span>{c.name}</span>
+                  <Icon name="external-link" size={15} className={styles.ext} />
+                </a>
+              ) : (
+                <span>
+                  <Icon name="star" size={20} />
+                  <span>{c.name}</span>
+                </span>
+              )}
+            </li>
+          ))}
         </ul>
 
         <ul className={styles.links} role="list">
-          {SECONDARY.map(l => {
+          {LINKS.map(l => {
             const url = camp[l.key]
             return (
               <li key={l.key} className={url ? styles.linkOn : styles.linkOff}>
@@ -187,7 +194,12 @@ function CampDetail({ idSlug }) {
                     {/* Le nom du parc porte l'étiquette du lien : sans lui, il
                         disparaîtrait de la page alors qu'il figure en méta. */}
                     {l.tape && camp[l.tape] && <span className={styles.tape}>{camp[l.tape]}</span>}
-                    <span className={styles.tbd}>{missing}</span>
+                    {/* Pas de lien d'inscription : on s'inscrit en écrivant à
+                        l'organisateur — le dire plutôt que « à venir ». Camps
+                        passés compris (choix du propriétaire, 2026-12-22). */}
+                    <span className={styles.tbd}>
+                      {l.key === 'entry_url' ? tr.camps.contactOrganiser : missing}
+                    </span>
                   </span>
                 )}
               </li>

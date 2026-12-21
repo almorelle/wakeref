@@ -40,10 +40,15 @@ let mountedOnce = false
  * `copy`, `toPath`, `suggestTo` : le même fil sert aussi les camps. Le
  * vocabulaire (libellés), le chemin d'une fiche et la cible de la ligne « ? »
  * sont passés par l'appelant ; par défaut, ce sont ceux des compétitions.
+ *
+ * `parkInName` : le nom de la ligne devient « nom — wakepark », et le wakepark
+ * quitte la ligne de méta (il y serait en double). Les camps l'activent : un
+ * nom de camp seul (« Wake camp ») dit rarement où il a lieu.
  */
 export default function CompetitionRibbon({
   rows, suggest = false, timeline = true, label,
   copy, toPath = competitionPath, suggestTo = '/competitions/proposer',
+  parkInName = false,
 }) {
   const tr = useT()
   const t = copy || tr.competitions
@@ -213,16 +218,19 @@ export default function CompetitionRibbon({
                 ))}
                 {isYear && <span className={styles.fuzzy}>{t.dateTbd}</span>}
               </span>
-              <span className={styles.name}>{c.name}</span>
+              <span className={styles.name}>{parkInName && c.wakepark ? `${c.name} — ${c.wakepark}` : c.name}</span>
               {/* Une seule ligne de méta, que le scotch « en live » ferme : il
                   partageait auparavant la colonne avec le nom, une ligne pour lui
                   seul sous une ligne à moitié vide. La forme compacte n'y garde
                   que ce qui tient de l'état — annulée, en cours —, jamais le lieu
                   ni le circuit. */}
-              {(!compact || c.cancelled || isLive) && (
+              {/* Rendue seulement si elle a un contenu : un camp en pleine forme
+                  (wakepark déjà dans le nom, ni circuit ni fédération) laissait
+                  sinon une ligne vide sous son nom. */}
+              {(c.cancelled || isLive || (!compact && ((!parkInName && c.wakepark) || c.tour_name || c.affiliation === 'federal'))) && (
                 <span className={styles.meta}>
                   {c.cancelled && <span className={styles.cancelledTag}>{t.cancelled}</span>}
-                  {!compact && c.wakepark && <span>{c.wakepark}</span>}
+                  {!compact && !parkInName && c.wakepark && <span>{c.wakepark}</span>}
                   {!compact && c.tour_name && <span>{c.tour_name}</span>}
                   {!compact && c.affiliation === 'federal' && <span>{t.federal}</span>}
                   {isLive && (

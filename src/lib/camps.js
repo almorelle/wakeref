@@ -21,7 +21,7 @@ export const CAMP_LIST_COLS =
   'id, name, date_start, date_end, date_precision, wakepark, cancelled, logo_path'
 
 export const CAMP_DETAIL_COLS = `id, name, date_start, date_end, date_precision, wakepark,
-  cancelled, info_url, entry_url, organiser_instagram_url, wakepark_url, poster_path`
+  cancelled, info_url, entry_url, organiser_instagram_url, wakepark_url, poster_path, coaches`
 
 // L'année de rattachement d'un camp : celle de la FIN, comme dans le fil (où
 // elle décide du millésime). Sert au bloc « Autres camps {année} » de la fiche.

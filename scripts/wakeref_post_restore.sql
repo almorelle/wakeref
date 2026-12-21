@@ -1128,6 +1128,33 @@ create table if not exists public.camps (
 
 create index if not exists camps_date_start_idx on public.camps (date_start desc);
 
+-- ── coachs (migration 0031) ── liste JSONB [{name, instagram_url}], validée
+-- par une fonction (un CHECK n'admet pas de sous-requête).
+create or replace function public.camp_coaches_valid(c jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select jsonb_typeof(c) = 'array'
+     and jsonb_array_length(c) <= 30
+     and not exists (
+       select 1 from jsonb_array_elements(c) e
+        where jsonb_typeof(e) <> 'object'
+           or coalesce(char_length(btrim(e->>'name')), 0) = 0
+           or char_length(e->>'name') > 160
+           or (e->>'instagram_url' is not null
+               and (e->>'instagram_url' !~* '^https?://'
+                    or char_length(e->>'instagram_url') > 500))
+     )
+$$;
+
+alter table public.camps
+  add column if not exists coaches jsonb not null default '[]'::jsonb;
+alter table public.camps drop constraint if exists camps_coaches_valid;
+alter table public.camps
+  add constraint camps_coaches_valid check (public.camp_coaches_valid(coaches));
+
 drop trigger if exists camps_updated_at on public.camps;
 create trigger camps_updated_at
   before update on public.camps

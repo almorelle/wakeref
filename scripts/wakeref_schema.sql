@@ -199,6 +199,8 @@ CREATE TABLE public.camps (
                                      published boolean NOT NULL DEFAULT true,
                                      created_at timestamp with time zone NOT NULL DEFAULT now(),
                                      updated_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     coaches jsonb NOT NULL DEFAULT '[]'::jsonb,
+                                     CONSTRAINT camps_coaches_valid CHECK (camp_coaches_valid(coaches)),
                                      CONSTRAINT camps_pkey PRIMARY KEY (id),
                                      CONSTRAINT camps_dates_ordered CHECK (date_end IS NULL OR date_end >= date_start),
                                      CONSTRAINT camps_year_is_dec31 CHECK (date_precision <> 'year'::text OR (EXTRACT(month FROM date_start) = 12 AND EXTRACT(day FROM date_start) = 31 AND date_end IS NULL)),

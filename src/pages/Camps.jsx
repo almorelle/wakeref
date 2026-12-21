@@ -66,6 +66,7 @@ export default function Camps() {
           copy={tr.camps}
           toPath={campPath}
           suggestTo={CAMPS_PROPOSE_PATH}
+          parkInName
         />
       )}
     </div>

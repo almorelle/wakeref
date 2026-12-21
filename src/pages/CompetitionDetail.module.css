@@ -199,6 +199,9 @@
   margin-bottom: 1.75rem;
 }
 .primary li { border: 0; }
+/* Fiche camp : les coachs vont par deux, quelle que soit la largeur — une
+   grille en auto-fit en mettait trois ou quatre côte à côte sur grand écran. */
+.primaryPairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .primary a, .primary > li > span {
   display: flex;
   align-items: center;

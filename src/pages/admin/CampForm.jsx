@@ -45,6 +45,9 @@ export default function CampForm() {
   const [stored, setStored] = useState({ poster_path: null, logo_path: null })
   const [files, setFiles] = useState({ poster_path: null, logo_path: null })
   const [year, setYear] = useState('')
+  // Coachs : liste ordonnée [{ name, instagram_url }], colonne JSONB `coaches`
+  // (migration 0031). `uid` ne sert qu'à la clé React, il n'est pas enregistré.
+  const [coaches, setCoaches] = useState([])
   const [loadFailed, setLoadFailed] = useState(false)
 
   const set = (key) => (e) => {
@@ -66,10 +69,17 @@ export default function CampForm() {
       setImages(loaded)
       setStored(loaded)
       setYear(yearOf(data.date_start))
+      setCoaches((Array.isArray(data.coaches) ? data.coaches : [])
+        .map((c, n) => ({ uid: `c-${n}`, name: c?.name || '', instagram_url: c?.instagram_url || '' })))
       setLoading(false)
     })()
     return () => { cancelled = true }
   }, [id, isEdit, toast])
+
+  const addCoach    = () => setCoaches(prev => [...prev, { uid: `new-${Date.now()}-${prev.length}`, name: '', instagram_url: '' }])
+  const removeCoach = (i) => setCoaches(prev => prev.filter((_, n) => n !== i))
+  const setCoach    = (i, key) => (e) =>
+    setCoaches(prev => prev.map((c, n) => (n === i ? { ...c, [key]: e.target.value } : c)))
 
   const save = async (e) => {
     e.preventDefault()
@@ -78,6 +88,17 @@ export default function CampForm() {
     const isYearPrec = form.date_precision === 'year'
     if (isYearPrec && !isValidYear(year)) { toast('Année invalide (2000–2100)', 'error'); return }
     if (!isYearPrec && !form.date_start)  { toast('Une date de début est requise', 'error'); return }
+    // Même règle que le CHECK camps_coaches_valid, vérifiée AVANT tout dépôt
+    // d'image : un refus de la base arriverait trop tard, en message brut. Une
+    // ligne entièrement vide est ignorée ; un lien sans nom est une erreur.
+    const coachRows = coaches
+      .map(c => ({ name: c.name.trim(), instagram_url: c.instagram_url.trim() || null }))
+      .filter(c => c.name || c.instagram_url)
+    if (coachRows.some(c => !c.name)) { toast('Chaque coach doit avoir un nom', 'error'); return }
+    if (coachRows.some(c => c.name.length > 160)) { toast('Nom de coach trop long (160 max)', 'error'); return }
+    if (coachRows.some(c => c.instagram_url && (c.instagram_url.length > 500 || !/^https?:\/\//i.test(c.instagram_url)))) {
+      toast('Lien Instagram de coach invalide (doit commencer par https://)', 'error'); return
+    }
     setSaving(true)
 
     // Les deux images sont pesées AVANT le premier dépôt.
@@ -114,6 +135,7 @@ export default function CampForm() {
       date_start: isYearPrec ? decLast(year) : form.date_start,
       date_end: isYearPrec ? null : (form.date_end || null),
       ...paths,
+      coaches: coachRows,
     }
 
     const { error } = isEdit
@@ -222,6 +244,32 @@ export default function CampForm() {
             </div>
           ))}
         </div>
+
+        <p className={styles.groupTitle}>Coachs</p>
+        {coaches.map((c, i) => (
+          <div className={styles.row} key={c.uid}>
+            <div className="field">
+              <label htmlFor={`c-coach-${i}`}>Coach {i + 1}</label>
+              <input id={`c-coach-${i}`} className="input" maxLength={160} value={c.name}
+                onChange={setCoach(i, 'name')} placeholder="ex. Prénom Nom" />
+            </div>
+            <div className="field">
+              <label htmlFor={`c-coach-ig-${i}`}>Instagram (optionnel)</label>
+              <div className={styles.videoRow}>
+                <input id={`c-coach-ig-${i}`} className="input" type="url" maxLength={500} value={c.instagram_url}
+                  onChange={setCoach(i, 'instagram_url')} placeholder="https://instagram.com/…" />
+                <button type="button" className="btn btn-ghost btn-sm btn-icon" title="Retirer"
+                  aria-label={`Retirer le coach ${i + 1}`} style={{ color: 'var(--c-danger)' }}
+                  onClick={() => removeCoach(i)}>
+                  <Icon name="trash" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={addCoach}>
+          <Icon name="plus" /> Ajouter un coach
+        </button>
 
         <p className={styles.groupTitle}>Images</p>
         <div className={styles.row}>
