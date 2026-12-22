@@ -269,25 +269,28 @@ set search_path = public as $$
   select grid_key, solution from judge_runs where id = p_id and published = true;
 $$;
 
--- Anti-spam : plafond global d'insertions de runs par minute. security definer
+-- Anti-spam : plafond global d'insertions de runs, par minute et par jour
+-- (migration 0032). security definer
 -- pour compter les lignes récentes malgré l'absence de policy SELECT pour anon.
 create or replace function public.compositions_rate_limit()
 returns trigger
 language plpgsql security definer
 set search_path = public as $$
 declare
-  recent_count integer;
+  last_minute integer;
+  last_day    integer;
 begin
-  select count(*) into recent_count
-  from compositions
-  where created_at > now() - interval '1 minute';
+  select count(*) filter (where created_at > now() - interval '1 minute'),
+         count(*) filter (where created_at > now() - interval '1 day')
+    into last_minute, last_day
+  from compositions;
 
-  if recent_count >= 20 then
-    raise exception 'Trop de runs créés récemment. Réessaie dans une minute.'
-      using errcode = 'check_violation';
+  if last_minute > 20 or last_day > 200 then
+    raise exception 'Trop de runs créés récemment. Réessaie plus tard.'
+      using errcode = 'PT429';
   end if;
 
-  return new;
+  return null;
 end;
 $$;
 
@@ -843,10 +846,12 @@ create trigger figures_built_on_acyclic
   for each row when (new.built_on_id is not null)
   execute function check_built_on_acyclic();
 
+create index if not exists compositions_created_idx on compositions (created_at desc);
+
 drop trigger if exists compositions_rate_limit on compositions;
 create trigger compositions_rate_limit
-  before insert on compositions
-  for each row execute function compositions_rate_limit();
+  after insert on compositions
+  for each statement execute function compositions_rate_limit();
 
 -- AFTER ... FOR EACH STATEMENT : un trigger ligne ne voit pas les lignes
 -- insérées par la même commande, donc un insert en lot passait sans plafond.
@@ -1056,7 +1061,9 @@ grant insert (video_id, name, email, message) on public.takedown_requests to ano
 grant usage, select on sequence takedown_requests_id_seq to anon, authenticated;
 grant select, update on public.video_submissions to authenticated;
 grant usage, select on sequence video_submissions_id_seq to anon, authenticated;
-grant insert on public.compositions to anon, authenticated;
+revoke insert on public.compositions from anon;
+grant insert (id, name, score, data) on public.compositions to anon;
+grant insert on public.compositions to authenticated;
 grant select, delete on public.compositions to authenticated;
 grant select, insert, update, delete on public.parcours to authenticated;
 grant execute on function public.get_parcours(text)       to anon, authenticated;
@@ -1071,6 +1078,7 @@ grant insert, update, delete on public.competitions       to authenticated;
 grant insert, update, delete on public.competition_videos to authenticated;
 -- Grant par COLONNE : sinon l'anon pose lui-même `created_at` (la ligne échappe
 -- à la fenêtre du plafond) ou `status` (elle naît classée, invisible dans la file).
+revoke insert on public.competition_submissions from anon;
 grant insert (name, date_text, url) on public.competition_submissions to anon;
 grant insert on public.competition_submissions to authenticated;
 grant select, update on public.competition_submissions to authenticated;
@@ -1238,6 +1246,7 @@ create policy "Maj admin camp_submissions"
 
 -- Grant PAR COLONNE pour l'anon (cf. 0019 et 0026) : il ne pose que les trois
 -- champs du formulaire, jamais created_at ni status.
+revoke insert on public.camp_submissions from anon;
 grant insert (name, date_text, url) on public.camp_submissions to anon;
 grant insert on public.camp_submissions to authenticated;
 grant select, update on public.camp_submissions to authenticated;
@@ -1316,3 +1325,13 @@ insert into public.page_routes (path, label) values
   ('/wake-camps/proposer', 'Proposer un wake camp')
 on conflict (path) do nothing;
 
+-- ── Fonctions trigger hors RPC (migration 0032) ──────────────────────────────
+-- En fin de fichier : les cinq fonctions doivent exister. Les triggers n'ont pas
+-- besoin d'EXECUTE pour se déclencher.
+revoke execute on function
+  public.compositions_rate_limit(),
+  public.competition_submissions_rate_limit(),
+  public.camp_submissions_rate_limit(),
+  public.video_submissions_rate_limit(),
+  public.takedown_requests_rate_limit()
+from public, anon, authenticated;
