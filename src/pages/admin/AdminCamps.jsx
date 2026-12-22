@@ -65,7 +65,7 @@ export default function AdminCamps() {
     <div className={styles.page}>
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Camps</h1>
+          <h1 className={styles.title}>Wake camps</h1>
           <p className={styles.sub} aria-live="polite">
             {rows.length} camp{rows.length > 1 ? 's' : ''} référencé{rows.length > 1 ? 's' : ''}
           </p>

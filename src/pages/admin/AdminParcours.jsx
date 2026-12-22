@@ -40,7 +40,7 @@ export default function AdminParcours() {
     <div className={styles.page}>
 
       <div className={styles.head}>
-        <h1 className={styles.title}>Parcours de compétition</h1>
+        <h1 className={styles.title}>Cable setups</h1>
         <Link className="btn btn-primary btn-sm" to="/admin/parcours/new">
           <Icon name="plus" /> Créer un parcours
         </Link>

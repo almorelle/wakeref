@@ -65,8 +65,8 @@ export default function AdminDashboard() {
     { label: 'Vidéos', value: stats.videos, icon: 'video', action: () => navigate('/admin/videos') },
     { label: 'Figures avec vidéo', value: `${stats.videoPct}%`, icon: 'video', action: () => navigate('/admin/no-videos') },
     { label: 'Compétitions publiées', value: stats.competitions, icon: 'calendar-event', action: () => navigate('/admin/competitions') },
-    { label: 'Camps publiés', value: stats.camps, icon: 'sun', action: () => navigate('/admin/camps') },
-    { label: 'Runs sauvegardés', value: stats.runs, icon: 'list', action: () => navigate('/admin/compositions') },
+    { label: 'Wake camps publiés', value: stats.camps, icon: 'sun', action: () => navigate('/admin/camps') },
+    { label: 'Runs visiteurs', value: stats.runs, icon: 'list', action: () => navigate('/admin/compositions') },
     // Vues de TRICKS seulement, pas le cumul avec `page_views` : ce dernier
     // compteur a démarré le 2026-09-12, et l'additionner ferait monter la
     // tuile pendant trente jours pour une raison qui n'est pas la
@@ -83,7 +83,7 @@ export default function AdminDashboard() {
     { label: 'Retraits en attente', value: stats.takedowns, icon: 'flag', action: () => navigate('/admin/a-traiter?open=retraits') },
     { label: 'Soumissions vidéo', value: stats.submissions, icon: 'inbox', action: () => navigate('/admin/a-traiter?open=videos') },
     { label: 'Soumissions compétition', value: stats.compSubmissions, icon: 'calendar-event', action: () => navigate('/admin/a-traiter?open=competitions') },
-    { label: 'Soumissions camp', value: stats.campSubmissions, icon: 'sun', action: () => navigate('/admin/a-traiter?open=camps') },
+    { label: 'Soumissions wake camp', value: stats.campSubmissions, icon: 'sun', action: () => navigate('/admin/a-traiter?open=camps') },
   ]
 
   const renderTile = (t, tone) => (

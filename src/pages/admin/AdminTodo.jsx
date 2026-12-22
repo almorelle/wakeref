@@ -257,7 +257,7 @@ export default function AdminTodo() {
         table="competition_submissions" newPath="/admin/competitions/new"
       />
       <ListingPanel
-        panelKey="camps" icon="sun" title="Camps" desc="absents de l'agenda"
+        panelKey="camps" icon="sun" title="Wake camps" desc="absents de l'agenda"
         table="camp_submissions" newPath="/admin/camps/new"
       />
     </div>

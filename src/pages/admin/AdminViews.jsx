@@ -458,7 +458,7 @@ export default function AdminViews() {
       )}
 
       <section className={styles.section}>
-        <h2 className={styles.groupe}>Camps</h2>
+        <h2 className={styles.groupe}>Wake camps</h2>
         <p className={styles.note}>
           Comptés par id, comme les compétitions : renommer un camp ne remet pas
           son compteur à zéro. Le fil et le formulaire de proposition sont dans
@@ -488,7 +488,7 @@ export default function AdminViews() {
           {campsJamais.length > 0 && (
             <section className={styles.section}>
               <p className="section-title">
-                Camps jamais ouverts <span className={styles.compteur}>{campsJamais.length}</span>
+                Wake camps jamais ouverts <span className={styles.compteur}>{campsJamais.length}</span>
               </p>
               <JamaisVues items={campsJamais} />
             </section>

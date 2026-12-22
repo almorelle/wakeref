@@ -33,7 +33,7 @@ export default function AdminCompositions() {
 
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Runs sauvegardés</h1>
+      <h1 className={styles.title}>Runs visiteurs</h1>
 
       {loading && <span className="spinner" />}
 

@@ -37,7 +37,7 @@ export default function AdminJudgeRuns() {
     <div className={styles.page}>
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Runs juge</h1>
+          <h1 className={styles.title}>Runs exam</h1>
           <p className={styles.sub} aria-live="polite">{runs.length} run{runs.length > 1 ? 's' : ''} de référence</p>
         </div>
         <button className="btn btn-primary" onClick={() => navigate('/admin/runs-entrainement-juge/new')}>
