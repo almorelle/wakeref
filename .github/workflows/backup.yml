@@ -35,8 +35,12 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
-          curl -X POST \
+          # --fail : sans lui un envoi refusé laisse le job au vert, et le nettoyage
+          # finirait par effacer les dernières sauvegardes valides.
+          # x-upsert : un second lancement le même jour remplace le fichier du jour.
+          curl -sS --fail-with-body -X POST \
             "${SUPABASE_URL}/storage/v1/object/backups/${BACKUP_FILE}" \
+            -H "x-upsert: true" \
             -H "Authorization: Bearer ${SUPABASE_SERVICE_KEY}" \
             -H "apikey: ${SUPABASE_SERVICE_KEY}" \
             -H "Content-Type: application/octet-stream" \
@@ -47,25 +51,25 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
+          set -euo pipefail
           CUTOFF=$(date -d '30 days ago' +%Y-%m-%d)
-          # Liste les fichiers et supprime ceux plus vieux que 30 jours
-          curl -s \
+          # `prefix` désigne un DOSSIER chez Supabase ("backup_" y devient "backup_/",
+          # donc une liste vide) : on liste la racine, le filtre se fait sur le nom.
+          LIST=$(curl -sS --fail-with-body \
             "${SUPABASE_URL}/storage/v1/object/list/backups" \
             -H "Authorization: Bearer ${SUPABASE_SERVICE_KEY}" \
+            -H "apikey: ${SUPABASE_SERVICE_KEY}" \
             -H "Content-Type: application/json" \
-            -d '{"prefix": "backup_", "limit": 100}' | \
-          python3 -c "
-          import sys, json
-          data = json.load(sys.stdin)
-          files = data if isinstance(data, list) else data.get('items', [])
-          cutoff = '${CUTOFF}'
-          old = [f['name'] for f in files if isinstance(f, dict) and f.get('name', '') < 'backup_' + cutoff + '.sql.gz']
-          print('\n'.join(old))
-          " | while read file; do
-            if [ -n "$file" ]; then
-              curl -X DELETE \
-                "${SUPABASE_URL}/storage/v1/object/backups/${file}" \
-                -H "Authorization: Bearer ${SUPABASE_SERVICE_KEY}"
-              echo "Deleted: $file"
-            fi
-          done
+            -d '{"prefix": "", "limit": 1000, "sortBy": {"column": "name", "order": "asc"}}')
+          OLD=$(jq -c --arg cutoff "backup_${CUTOFF}.sql.gz" \
+            '[.[].name | select(test("^backup_[0-9]{4}-[0-9]{2}-[0-9]{2}\\.sql\\.gz$") and . < $cutoff)]' <<< "$LIST")
+          COUNT=$(jq length <<< "$OLD")
+          echo "$(jq length <<< "$LIST") fichier(s) dans le bucket, ${COUNT} antérieur(s) au ${CUTOFF}"
+          if [ "$COUNT" -gt 0 ]; then
+            curl -sS --fail-with-body -X DELETE \
+              "${SUPABASE_URL}/storage/v1/object/backups" \
+              -H "Authorization: Bearer ${SUPABASE_SERVICE_KEY}" \
+              -H "apikey: ${SUPABASE_SERVICE_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "{\"prefixes\": ${OLD}}" | jq -r '.[] | "Supprimé : \(.name)"'
+          fi
