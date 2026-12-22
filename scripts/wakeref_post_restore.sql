@@ -846,7 +846,7 @@ create trigger figures_built_on_acyclic
   for each row when (new.built_on_id is not null)
   execute function check_built_on_acyclic();
 
-create index if not exists compositions_created_idx on compositions (created_at desc);
+create index if not exists compositions_created_at_idx on compositions (created_at desc);
 
 drop trigger if exists compositions_rate_limit on compositions;
 create trigger compositions_rate_limit
