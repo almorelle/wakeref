@@ -4,53 +4,41 @@ import { supabase } from '../../lib/supabase'
 import { externalUrl } from '../../lib/url'
 import { CategoryBadge, SportBadge } from '../../components/Badges'
 import DifficultyDots from '../../components/DifficultyDots'
+import AdminPanel from './AdminPanel'
 import styles from './AdminNoVideos.module.css'
 import Icon from '../../components/Icon'
 
-const PanelHead = ({ icon, title, desc, count, panelKey, open, toggle }) => (
-  <button className={styles.panelHead} onClick={() => toggle(panelKey)} aria-expanded={!!open[panelKey]}>
-    <Icon name={icon} />
-    <span className={styles.panelTitle}>{title}</span>
-    <span className={styles.panelDesc}>{desc}</span>
-    <span className={styles.count}>{count}</span>
-    <Icon name="chevron-right" className={`${styles.chevron} ${open[panelKey] ? styles.chevronOpen : ''}`} />
-  </button>
-)
-
 const FigurePanel = ({ icon, title, desc, figures, panelKey, open, toggle, navigate }) => (
-  <div className={styles.panel}>
-    <PanelHead icon={icon} title={title} desc={desc} count={figures.length} panelKey={panelKey} open={open} toggle={toggle} />
-    {open[panelKey] && (
-      figures.length === 0 ? (
-        <div className={styles.empty}><Icon name="confetti" />Rien à compléter 🎉</div>
-      ) : (
-        <div className={styles.list}>
-          {figures.map(f => (
-            <div key={f.id} className={styles.item}>
-              <button className={styles.itemMain} onClick={() => navigate(`/admin/videos?figure=${f.id}`)}>
-                <span className={styles.itemName}>{f.name}</span>
-                <span className={styles.itemMeta}>
-                  <CategoryBadge slug={f.category_slug} name={f.category_name} />
-                  <SportBadge sport={f.sport} />
-                  <DifficultyDots value={f.difficulty} />
-                </span>
-              </button>
-              <Link
-                to={`/figures/${f.slug}`}
-                target="_blank"
-                rel="noopener"
-                className={styles.itemLink}
-                title="Voir la page du trick"
-                aria-label={`Voir la page du trick ${f.name}`}
-              >
-                <Icon name="external-link" />
-              </Link>
-            </div>
-          ))}
-        </div>
-      )
+  <AdminPanel icon={icon} title={title} desc={desc} count={figures.length} open={!!open[panelKey]} onToggle={() => toggle(panelKey)}>
+    {figures.length === 0 ? (
+      <div className={styles.empty}><Icon name="confetti" />Rien à compléter 🎉</div>
+    ) : (
+      <div className={styles.list}>
+        {figures.map(f => (
+          <div key={f.id} className={styles.item}>
+            <button className={styles.itemMain} onClick={() => navigate(`/admin/videos?figure=${f.id}`)}>
+              <span className={styles.itemName}>{f.name}</span>
+              <span className={styles.itemMeta}>
+                <CategoryBadge slug={f.category_slug} name={f.category_name} />
+                <SportBadge sport={f.sport} />
+                <DifficultyDots value={f.difficulty} />
+              </span>
+            </button>
+            <Link
+              to={`/figures/${f.slug}`}
+              target="_blank"
+              rel="noopener"
+              className={styles.itemLink}
+              title="Voir la page du trick"
+              aria-label={`Voir la page du trick ${f.name}`}
+            >
+              <Icon name="external-link" />
+            </Link>
+          </div>
+        ))}
+      </div>
     )}
-  </div>
+  </AdminPanel>
 )
 
 export default function AdminNoVideos() {
@@ -137,40 +125,36 @@ export default function AdminNoVideos() {
         navigate={navigate}
       />
 
-      <div className={styles.panel}>
-        <PanelHead
-          icon="brand-instagram"
-          title="Liens Instagram sans miniature"
-          desc="miniature non uploadée"
-          count={noThumb.length}
-          panelKey="noThumb"
-          open={open}
-          toggle={toggle}
-        />
-        {open.noThumb && (
-          noThumb.length === 0 ? (
-            <div className={styles.empty}><Icon name="confetti" />Toutes les miniatures sont là 🎉</div>
-          ) : (
-            <div className={styles.list}>
-              {noThumb.map(v => (
-                <button
-                  key={v.id}
-                  className={styles.item}
-                  onClick={() => copyLink(v)}
-                  aria-label={copiedId === v.id ? 'Lien copié' : 'Copier le lien Instagram'}
-                >
-                  <span className={styles.itemName}>{v.figures?.name || `Figure #${v.figure_id}`}</span>
-                  <span className={styles.itemMeta}>
-                    {v.creator_name && <span className={styles.mono}>{v.creator_name}</span>}
-                    <span className={styles.mono}>{v.shortcode || 'lien invalide'}</span>
-                    <Icon name={copiedId === v.id ? 'check' : 'copy'} />
-                  </span>
-                </button>
-              ))}
-            </div>
-          )
+      <AdminPanel
+        icon="brand-instagram"
+        title="Liens Instagram sans miniature"
+        desc="miniature non uploadée"
+        count={noThumb.length}
+        open={!!open.noThumb}
+        onToggle={() => toggle('noThumb')}
+      >
+        {noThumb.length === 0 ? (
+          <div className={styles.empty}><Icon name="confetti" />Toutes les miniatures sont là 🎉</div>
+        ) : (
+          <div className={styles.list}>
+            {noThumb.map(v => (
+              <button
+                key={v.id}
+                className={styles.item}
+                onClick={() => copyLink(v)}
+                aria-label={copiedId === v.id ? 'Lien copié' : 'Copier le lien Instagram'}
+              >
+                <span className={styles.itemName}>{v.figures?.name || `Figure #${v.figure_id}`}</span>
+                <span className={styles.itemMeta}>
+                  {v.creator_name && <span className={styles.mono}>{v.creator_name}</span>}
+                  <span className={styles.mono}>{v.shortcode || 'lien invalide'}</span>
+                  <Icon name={copiedId === v.id ? 'check' : 'copy'} />
+                </span>
+              </button>
+            ))}
+          </div>
         )}
-      </div>
+      </AdminPanel>
     </div>
   )
 }

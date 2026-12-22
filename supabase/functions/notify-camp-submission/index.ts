@@ -6,5 +6,5 @@ import { serveSubmissionNotification } from '../_shared/notifySubmission.ts'
 serveSubmissionNotification({
   subject: '🏁 Nouveau camp proposé sur WakeRef',
   heading: 'Nouveau camp proposé',
-  adminPath: '/admin/camp-submissions',
+  adminPath: '/admin/a-traiter?open=camps',
 })

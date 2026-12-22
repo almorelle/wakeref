@@ -73,15 +73,17 @@ export default function AdminDashboard() {
     // fréquentation. Le détail des deux est dans /admin/vues.
     { label: 'Vues de tricks (30 j)', value: stats.vues30.toLocaleString('fr-FR'), icon: 'eye', action: () => navigate('/admin/vues') },
   ]
-  // À traiter : compteurs d'action. >0 = rouge (à faire), 0 = vert (rien à faire).
-  const todo = [
+  // Compteurs d'action, un groupe par écran. >0 = rouge (à faire), 0 = vert (rien à faire).
+  const toComplete = [
     { label: 'Figures sans vidéo', value: stats.noVideo, icon: 'video-off', action: () => navigate('/admin/no-videos?open=noVideo') },
     { label: 'Avec vidéo sans upload', value: stats.noUpload, icon: 'cloud-upload', action: () => navigate('/admin/no-videos?open=onlyExternal') },
     { label: 'Instagram sans miniature', value: stats.instaNoThumb, icon: 'brand-instagram', action: () => navigate('/admin/no-videos?open=noThumb') },
-    { label: 'Retraits en attente', value: stats.takedowns, icon: 'flag', action: () => navigate('/admin/takedowns') },
-    { label: 'Soumissions vidéo', value: stats.submissions, icon: 'inbox', action: () => navigate('/admin/submissions') },
-    { label: 'Soumissions compétition', value: stats.compSubmissions, icon: 'calendar-event', action: () => navigate('/admin/competition-submissions') },
-    { label: 'Soumissions camp', value: stats.campSubmissions, icon: 'sun', action: () => navigate('/admin/camp-submissions') },
+  ]
+  const todo = [
+    { label: 'Retraits en attente', value: stats.takedowns, icon: 'flag', action: () => navigate('/admin/a-traiter?open=retraits') },
+    { label: 'Soumissions vidéo', value: stats.submissions, icon: 'inbox', action: () => navigate('/admin/a-traiter?open=videos') },
+    { label: 'Soumissions compétition', value: stats.compSubmissions, icon: 'calendar-event', action: () => navigate('/admin/a-traiter?open=competitions') },
+    { label: 'Soumissions camp', value: stats.campSubmissions, icon: 'sun', action: () => navigate('/admin/a-traiter?open=camps') },
   ]
 
   const renderTile = (t, tone) => (
@@ -100,6 +102,13 @@ export default function AdminDashboard() {
         <p className="section-title">Vue d&apos;ensemble</p>
         <div className={styles.grid}>
           {overview.map(t => renderTile(t, null))}
+        </div>
+      </section>
+
+      <section>
+        <p className="section-title">À compléter</p>
+        <div className={styles.grid}>
+          {toComplete.map(t => renderTile(t, t.value > 0 ? 'tileAlert' : 'tileOk'))}
         </div>
       </section>
 

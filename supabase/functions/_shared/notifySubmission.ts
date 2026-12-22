@@ -42,7 +42,7 @@ export interface SubmissionNotification {
   subject: string
   /** Titre en tête du corps de l'e-mail. */
   heading: string
-  /** Chemin de la file admin, ex. `/admin/camp-submissions`. */
+  /** Chemin de la file admin, ex. `/admin/a-traiter?open=camps`. */
   adminPath: string
 }
 

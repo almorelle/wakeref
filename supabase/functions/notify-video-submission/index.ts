@@ -83,7 +83,7 @@ serve(async (req) => {
           <tr><td><strong>Creator</strong></td><td>${creatorInfo}</td></tr>
           ${sub.caption ? `<tr><td><strong>Caption</strong></td><td style="white-space:pre-wrap">${esc(sub.caption)}</td></tr>` : ''}
         </table>
-        <p><a href="https://wakeref.app/admin/submissions">Review in admin →</a></p>
+        <p><a href="https://wakeref.app/admin/a-traiter?open=videos">Review in admin →</a></p>
       `,
     }),
   })

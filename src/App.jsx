@@ -41,19 +41,16 @@ const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'))
 const AdminFigures = lazy(() => import('./pages/admin/AdminFigures'))
 const FigureForm = lazy(() => import('./pages/admin/FigureForm'))
 const AdminVideos = lazy(() => import('./pages/admin/AdminVideos'))
-const AdminTakedowns = lazy(() => import('./pages/admin/AdminTakedowns'))
 const AdminNoVideos = lazy(() => import('./pages/admin/AdminNoVideos'))
-const AdminSubmissions = lazy(() => import('./pages/admin/AdminSubmissions'))
+const AdminTodo = lazy(() => import('./pages/admin/AdminTodo'))
 const AdminCompositions = lazy(() => import('./pages/admin/AdminCompositions'))
 const AdminJudgeRuns = lazy(() => import('./pages/admin/AdminJudgeRuns'))
 const JudgeRunForm = lazy(() => import('./pages/admin/JudgeRunForm'))
 const AdminCompetitions = lazy(() => import('./pages/admin/AdminCompetitions'))
-const AdminCompetitionSubmissions = lazy(() => import('./pages/admin/AdminCompetitionSubmissions'))
 const AdminSpecial = lazy(() => import('./pages/admin/AdminSpecial'))
 const AdminViews = lazy(() => import('./pages/admin/AdminViews'))
 const CompetitionForm = lazy(() => import('./pages/admin/CompetitionForm'))
 const AdminCamps = lazy(() => import('./pages/admin/AdminCamps'))
-const AdminCampSubmissions = lazy(() => import('./pages/admin/AdminCampSubmissions'))
 const CampForm = lazy(() => import('./pages/admin/CampForm'))
 const AdminParcours = lazy(() => import('./pages/admin/AdminParcours'))
 const ParcoursSetup = lazy(() => import('./pages/admin/ParcoursSetup'))
@@ -107,9 +104,8 @@ export default function App() {
             <Route path="figures/new" element={<FigureForm />} />
             <Route path="figures/:id/edit" element={<FigureForm />} />
             <Route path="videos" element={<AdminVideos />} />
-            <Route path="takedowns" element={<AdminTakedowns />} />
             <Route path="no-videos" element={<AdminNoVideos />} />
-            <Route path="submissions" element={<AdminSubmissions />} />
+            <Route path="a-traiter" element={<AdminTodo />} />
             <Route path="compositions" element={<AdminCompositions />} />
             <Route path="runs-entrainement-juge" element={<AdminJudgeRuns />} />
             <Route path="runs-entrainement-juge/new" element={<JudgeRunForm />} />
@@ -120,11 +116,9 @@ export default function App() {
             <Route path="competitions" element={<AdminCompetitions />} />
             <Route path="competitions/new" element={<CompetitionForm />} />
             <Route path="competitions/:id/edit" element={<CompetitionForm />} />
-            <Route path="competition-submissions" element={<AdminCompetitionSubmissions />} />
             <Route path="camps" element={<AdminCamps />} />
             <Route path="camps/new" element={<CampForm />} />
             <Route path="camps/:id/edit" element={<CampForm />} />
-            <Route path="camp-submissions" element={<AdminCampSubmissions />} />
             <Route path="vues" element={<AdminViews />} />
             <Route path="special" element={<AdminSpecial />} />
           </Route>

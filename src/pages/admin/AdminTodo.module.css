@@ -1,0 +1,49 @@
+.page { max-width: 940px; display: flex; flex-direction: column; gap: 1.5rem; }
+.title {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: clamp(30px, 5vw, 42px);
+  line-height: .95;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px dotted var(--c-rule);
+}
+/* Traité : la ligne s'efface sans disparaître, l'historique reste consultable. */
+.done { opacity: .55; }
+.meta { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.name {
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+.detail { font-size: 12.5px; color: var(--c-muted); }
+.detail a { color: var(--c-accent-ink); }
+.status { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 10.5px; }
+.quote { font-size: 13.5px; color: var(--c-text); font-style: italic; line-height: 1.5; overflow-wrap: anywhere; }
+.link { font-size: 12.5px; color: var(--c-accent-ink); word-break: break-all; }
+.link:hover { text-decoration: underline; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.empty {
+  padding: 16px 14px;
+  border-top: 1px dotted var(--c-rule);
+  font-size: 13px;
+  color: var(--c-muted);
+  text-align: center;
+}
+.history { border-top: 1px dotted var(--c-rule); }
+.history summary { padding: 10px 14px; font-size: 12.5px; color: var(--c-muted); cursor: pointer; }
+.history summary:hover { color: var(--c-accent-ink); }

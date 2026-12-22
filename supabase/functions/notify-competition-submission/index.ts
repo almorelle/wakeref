@@ -6,5 +6,5 @@ import { serveSubmissionNotification } from '../_shared/notifySubmission.ts'
 serveSubmissionNotification({
   subject: '🏁 Nouvelle compétition proposée sur WakeRef',
   heading: 'Nouvelle compétition proposée',
-  adminPath: '/admin/competition-submissions',
+  adminPath: '/admin/a-traiter?open=competitions',
 })

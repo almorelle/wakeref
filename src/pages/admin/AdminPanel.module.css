@@ -1,0 +1,44 @@
+/* Chemise dépliable : filet d'encre, pas de fond. */
+.panel {
+  background: none;
+  border: 1px solid var(--c-rule);
+  border-radius: 0;
+  overflow: hidden;
+}
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  width: 100%;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--t-fast);
+}
+.panelHead:hover { color: var(--c-accent-ink); }
+.panelHead i { font-size: 16px; color: var(--c-muted); }
+.chevron { color: var(--c-muted); transition: transform var(--t-fast); }
+.chevronOpen { transform: rotate(90deg); }
+.panelTitle {
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+.panelDesc { font-size: 12px; color: var(--c-muted); }
+/* Compteur : chiffre nu en accent, plus de pastille. */
+.count {
+  margin-left: auto;
+  font-family: var(--font-title);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  background: none;
+  color: var(--c-accent-ink);
+  padding: 0;
+  border-radius: 0;
+}
