@@ -30,3 +30,5 @@ coverage/
 # ── Outillage BMAD (skills installés, non versionnés) ───────────────────────
 _bmad/
 .claude/skills/bmad-*
+.vercel
+.env*
