@@ -41,8 +41,8 @@ const staticRoutes = [
 // Volontairement ABSENTES de la liste ci-dessus, pour que l'omission se
 // distingue de l'oubli :
 //
-// - `/submit` et `/competitions/proposer` : des formulaires. On veut qu'ils
-//   soient atteints depuis le site, pas depuis une recherche — un formulaire
+// - `/submit`, `/competitions/proposer` et `/wake-camps/proposer` : des
+//   formulaires. On veut qu'ils soient atteints depuis le site, pas depuis une recherche — un formulaire
 //   n'est pas une réponse à une question posée à un moteur.
 // - `/legal`, `/terms`, `/privacy` : obligations légales, à lire depuis le pied
 //   de page. Rien à y gagner en visibilité, et les déclarer diluerait un

@@ -60,6 +60,7 @@ const HORS_NAVIGATION = [
 const HORS_SITEMAP_VOLONTAIRE = [
   { path: '/submit',                title: 'Proposer une vidéo',       desc: 'Formulaire — à atteindre depuis le site, pas depuis une recherche.' },
   { path: '/competitions/proposer', title: 'Proposer une compétition', desc: 'Formulaire, même raison.' },
+  { path: '/wake-camps/proposer',   title: 'Proposer un wake camp',    desc: 'Formulaire, même raison.' },
   { path: '/legal',                 title: 'Mentions légales',         desc: 'Obligation légale, lue depuis le pied de page.' },
   { path: '/terms',                 title: 'Conditions d’utilisation', desc: 'Idem.' },
   { path: '/privacy',               title: 'Confidentialité',          desc: 'Idem.' },
