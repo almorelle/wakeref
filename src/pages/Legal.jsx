@@ -82,7 +82,7 @@ export function LegalNotice() {
         </p>
       </Sec>
 
-      <Sec t="Directeur de la publication">
+      <Sec t="Direction de la publication">
         <p>
           La direction de la publication est assurée par l’éditeur du site, dans
           les conditions d’anonymat rappelées ci-dessus.
@@ -237,8 +237,8 @@ export function Terms() {
           <strong>Toute personne concernée</strong> — l’auteur·ice de la vidéo
           comme les personnes qui y apparaissent — peut en obtenir le retrait,
           sans avoir à motiver sa demande, depuis la fiche vidéo ou via le{' '}
-          {CONTACT}. Le droit à l’image du rider est indépendant du droit
-          d’auteur de qui a filmé : chacun s’exerce séparément, à tout moment.
+          {CONTACT}. Le droit à l’image de la personne filmée est
+          indépendant du droit d’auteur de qui a filmé : chacun s’exerce séparément, à tout moment.
         </p>
       </Sec>
 
@@ -255,8 +255,8 @@ export function Terms() {
       <Sec t="7. Sécurité et responsabilité">
         <p>
           <strong>
-            Le wakeboard et le wakeskate sont des sports à risque, susceptibles
-            d’entraîner des blessures graves.
+            Le wakeboard, le wakeskate et le wakeboard assis sont des sports à
+            risque, susceptibles d’entraîner des blessures graves.
           </strong>{' '}
           Les descriptions, conseils et niveaux de difficulté publiés ici sont
           purement informatifs : ils ne constituent ni une méthode

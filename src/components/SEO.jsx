@@ -8,11 +8,11 @@ const OG_IMAGE  = `${SITE_URL}/og-image-2026.jpg`
 const DEFAULT = {
   fr: {
     title:       'WakeRef',
-    description: 'Référentiel complet des figures de wakeboard et wakeskate. Grabs, spins, raileys, inverts — référence complète de tricks, expliqués et en vidéo.',
+    description: 'Référentiel complet des figures de wakeboard, wakeskate et wakeboard assis. Grabs, spins, raileys, inverts — référence complète de tricks, expliqués et en vidéo.',
   },
   en: {
     title:       'WakeRef',
-    description: 'Complete wakeboard and wakeskate tricks reference. Grabs, spins, raileys, inverts — complete reference for tricks, explained and on video.',
+    description: 'Complete wakeboard, wakeskate and seated wakeboard tricks reference. Grabs, spins, raileys, inverts — complete reference for tricks, explained and on video.',
   },
 }
 

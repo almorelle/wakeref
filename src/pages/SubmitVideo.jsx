@@ -55,8 +55,8 @@ export default function SubmitVideo() {
       <SEO
         titleFr="Soumettre une vidéo"
         titleEn="Submit a video"
-        descriptionFr="Soumets une vidéo de wakeboard ou wakeskate pour l'ajouter à WakeRef."
-        descriptionEn="Submit a wakeboard or wakeskate video to add to WakeRef."
+        descriptionFr="Soumets une vidéo de wakeboard, wakeskate ou wakeboard assis pour l'ajouter à WakeRef."
+        descriptionEn="Submit a wakeboard, wakeskate or seated wakeboard video to add to WakeRef."
         path="/submit"
       />
       <div className={styles.page}>

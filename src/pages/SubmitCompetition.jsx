@@ -15,8 +15,8 @@ export default function SubmitCompetition() {
       seo={{
         titleFr: 'Proposer une compétition',
         titleEn: 'Suggest a competition',
-        descriptionFr: 'Une compétition de wakeboard ou wakeskate cable manque au calendrier ? Signale-la en trois champs.',
-        descriptionEn: 'A cable wakeboard or wakeskate competition missing from the calendar? Tell us in three fields.',
+        descriptionFr: 'Une compétition de wakeboard, wakeskate ou wakeboard assis en cable manque au calendrier ? Signale-la en trois champs.',
+        descriptionEn: 'A cable wakeboard, wakeskate or seated wakeboard competition missing from the calendar? Tell us in three fields.',
       }}
     />
   )

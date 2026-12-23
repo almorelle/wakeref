@@ -47,8 +47,8 @@ export default function Competitions() {
       <SEO
         titleFr="Compétitions"
         titleEn="Competitions"
-        descriptionFr="Le calendrier des compétitions de wakeboard et wakeskate en cable : dates, lieux, live et vidéos."
-        descriptionEn="The cable wakeboard and wakeskate competition calendar: dates, venues, live streams and videos."
+        descriptionFr="Le calendrier des compétitions de wakeboard, wakeskate et wakeboard assis en cable : dates, lieux, live et vidéos."
+        descriptionEn="The cable wakeboard, wakeskate and seated wakeboard competition calendar: dates, venues, live streams and videos."
         path="/competitions"
       />
       <header className={styles.masthead}>

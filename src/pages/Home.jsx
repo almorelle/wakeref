@@ -401,8 +401,8 @@ export default function Home() {
       <SEO
         titleFr="WakeRef"
         titleEn="WakeRef"
-        descriptionFr="Référentiel complet des figures de wakeboard et wakeskate."
-        descriptionEn="Complete wakeboard and wakeskate tricks reference."
+        descriptionFr="Référentiel complet des figures de wakeboard, wakeskate et wakeboard assis."
+        descriptionEn="Complete wakeboard, wakeskate and seated wakeboard tricks reference."
         path="/"
       />
 

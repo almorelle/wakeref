@@ -47,7 +47,7 @@ export default defineConfig({
       manifest: {
         name: 'WakeRef',
         short_name: 'WakeRef',
-        description: 'Référentiel de figures wakeboard & wakeskate',
+        description: 'Référentiel de figures wakeboard, wakeskate & wakeboard assis',
         theme_color: '#0a0a0f',
         background_color: '#0a0a0f',
         display: 'standalone',

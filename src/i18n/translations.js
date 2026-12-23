@@ -7,13 +7,13 @@ export const t = {
 
     // Home
     appSubtitle:   'Grabs, spins, raileys, inverts — référence complète de tricks, expliqués et en vidéo.',
-    heroEyebrow:   'Wakeboard & Wakeskate',
+    heroEyebrow:   'Wakeboard, wakeskate & assis',
     heroTitle:     'Tous les tricks, une seule référence.',
     searchPlaceholder: 'Rechercher une figure…',
     tileCatalogTitle: 'Catalogue',
     tileCatalogSub:   'Explore chaque trick — décomposé, expliqués et en vidéo.',
     tileQuizTitle:    'Quiz',
-    tileQuizSub:      'Apprend à reconnaître les tricks — pour l\'œil du rider et du juge.',
+    tileQuizSub:      'Apprend à reconnaître les tricks — pour l\'œil des riders et rideuses, et des juges.',
     tileCompoTitle:   'Composition',
     tileCompoSub:     'Construit et enregistre tes runs — check s\'ils sont bien équilibrés.',
     tileJudgeTitle:   'Entraînement juge',
@@ -77,7 +77,7 @@ export const t = {
     dirBsShort:     'BS',
     rotTypeOle:        'Ole',
     rotTypeHandlePass: 'Handle pass',
-    noPrereqs:   'Aucun prérequis — figure accessible aux débutants',
+    noPrereqs:   'Aucun prérequis — figure accessible quand on débute',
     videos:      'Vidéos',
     noVideos:    'Aucune vidéo pour cette figure.',
     viewOnYoutube:   'Voir sur YouTube',
@@ -211,7 +211,7 @@ export const t = {
       suggest:     'Il manque un camp ? Ajoute-le !',
       linksTitle:  'Coachs et infos',
       coaches:     'Coachs',
-      contactOrganiser: 'contacter l’organisateur',
+      contactOrganiser: 'contacter l’organisateur·ice',
       tbd:         'à venir',
       notAvailable:'non communiqué',
       alsoTitle:   'Autres camps {year}',
@@ -219,7 +219,7 @@ export const t = {
       links: {
         entry:       'Inscription',
         info:        'Infos',
-        organiser:   'Page de l’organisateur',
+        organiser:   'Page de l’organisateur·ice',
         wakeparkLink:'Page du wakepark',
       },
     },
@@ -304,7 +304,7 @@ export const t = {
         liveScoring: 'Live scoring',
         entry:       'Inscription',
         info:        'Infos',
-        organiser:   "Page de l'organisateur",
+        organiser:   "Page de l'organisateur·ice",
         wakeparkLink:'Page du wakepark',
       },
     },
@@ -427,7 +427,7 @@ export const t = {
     // Submit video
     submit:            'Soumettre',
     submitTitle:       'Soumettre une vidéo',
-    submitSub:         'Tu as une vidéo de wakeboard ou wakeskate qui illustre bien une figure ? Partage le lien ici, je l\'examinerai et l\'ajouterai si elle convient.',
+    submitSub:         'Tu as une vidéo de wakeboard, wakeskate ou wakeboard assis qui illustre bien une figure ? Partage le lien ici, je l\'examinerai et l\'ajouterai si elle convient.',
     submitCta:         'Soumettre une vidéo',
     submitFigure:      'Figure',
     submitFigurePh:    'Choisir une figure…',
@@ -456,7 +456,7 @@ export const t = {
 
     // Home
     appSubtitle:       'Grabs, spins, raileys, inverts — complete reference for tricks, explained and on video.',
-    heroEyebrow:       'Wakeboard & Wakeskate',
+    heroEyebrow:       'Wakeboard, wakeskate & seated',
     heroTitle:         'Every trick, one reference.',
     searchPlaceholder: 'Search a trick…',
     tileCatalogTitle:  'Library',
@@ -876,7 +876,7 @@ export const t = {
     // Submit video
     submit:            'Submit',
     submitTitle:       'Submit a video',
-    submitSub:         'Have a wakeboard or wakeskate video that showcases a trick well? Share the link here and I\'ll review it.',
+    submitSub:         'Have a wakeboard, wakeskate or seated wakeboard video that showcases a trick well? Share the link here and I\'ll review it.',
     submitCta:         'Submit a video',
     submitFigure:      'Trick',
     submitFigurePh:    'Choose a trick…',

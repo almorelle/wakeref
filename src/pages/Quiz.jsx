@@ -237,8 +237,8 @@ export default function Quiz() {
       <SEO
         titleFr="Quiz"
         titleEn="Quiz"
-        descriptionFr="Teste tes connaissances sur les figures de wakeboard et wakeskate."
-        descriptionEn="Test your knowledge of wakeboard and wakeskate tricks."
+        descriptionFr="Teste tes connaissances sur les figures de wakeboard, wakeskate et wakeboard assis."
+        descriptionEn="Test your knowledge of wakeboard, wakeskate and seated wakeboard tricks."
         path="/quiz"
       />
       <div className={styles.quiz}>
