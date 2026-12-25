@@ -30,7 +30,7 @@ const MAJ = '1er septembre 2026'
 
 const CONTACT = <Link to="/contact">formulaire de contact</Link>
 
-function Page({ title, path, titleEn, children }) {
+function Page({ title, path, titleEn, maj = MAJ, children }) {
   const tr = useT()
   const { lang } = useLanguage()
   return (
@@ -39,7 +39,7 @@ function Page({ title, path, titleEn, children }) {
         <SEO titleFr={title} titleEn={titleEn} path={path} />
         <header className={styles.header}>
           <h1 className={styles.title}>{title}</h1>
-          <p className={styles.updated}>Dernière mise à jour : {MAJ}</p>
+          <p className={styles.updated}>Dernière mise à jour : {maj}</p>
         </header>
         {lang === 'en' && <p className={styles.notice}>{tr.legalFrOnly}</p>}
         {children}
@@ -154,7 +154,7 @@ export function LegalNotice() {
 export function Terms() {
   const tr = useT()
   return (
-    <Page title={tr.footerTerms} titleEn="Terms of use" path="/terms">
+    <Page title={tr.footerTerms} titleEn="Terms of use" path="/terms" maj="25 décembre 2026">
       <Sec t="1. Objet">
         <p>
           WakeRef est un référentiel gratuit des figures de wakeboard, de
@@ -273,8 +273,8 @@ export function Terms() {
 
       <Sec t="8. Liens et services tiers">
         <p>
-          Le site intègre des lecteurs vidéo tiers (YouTube, Instagram) et
-          renvoie vers des profils externes. Ces services relèvent de leurs
+          Le site renvoie vers des vidéos hébergées par des tiers (YouTube,
+          Instagram) et vers des profils externes. Ces services relèvent de leurs
           propres conditions et politiques, sur lesquelles l’éditeur n’a aucune
           maîtrise.
         </p>
@@ -311,7 +311,7 @@ export function Terms() {
 export function Privacy() {
   const tr = useT()
   return (
-    <Page title={tr.footerPrivacy} titleEn="Privacy policy" path="/privacy">
+    <Page title={tr.footerPrivacy} titleEn="Privacy policy" path="/privacy" maj="25 décembre 2026">
       <Sec t="En résumé">
         <p>
           WakeRef ne demande aucun compte, ne dépose aucun cookie publicitaire,
@@ -389,14 +389,17 @@ export function Privacy() {
             européenne.
           </li>
           <li>
+            <strong>Google Cloud</strong> — copie de sauvegarde de la base et
+            des fichiers, hébergée dans l’Union européenne.
+          </li>
+          <li>
             <strong>Resend</strong> (États-Unis) — acheminement des messages du
             formulaire de contact.
           </li>
           <li>
-            <strong>YouTube / Google</strong> — uniquement si tu lances la
-            lecture d’une vidéo intégrée. Le lecteur est chargé en mode
-            <span> </span>« sans cookie », mais la lecture entraîne une
-            connexion aux serveurs de Google.
+            <strong>YouTube / Google</strong> — les vignettes des vidéos YouTube
+            sont chargées depuis les serveurs de Google ; la vidéo elle-même
+            s’ouvre sur YouTube, dans un nouvel onglet.
           </li>
         </ul>
       </Sec>
@@ -404,9 +407,10 @@ export function Privacy() {
       <Sec t="Transferts hors Union européenne">
         <p>
           Vercel et Resend sont établis aux États-Unis, Supabase à Singapour.
-          Ces transferts sont encadrés par les clauses contractuelles types de
-          la Commission européenne prévues dans les conditions de chacun de ces
-          prestataires.
+          Google Cloud conserve les sauvegardes dans l’Union européenne, mais
+          appartient à un groupe américain. Ces transferts sont encadrés par les
+          clauses contractuelles types de la Commission européenne prévues dans
+          les conditions de chacun de ces prestataires.
         </p>
       </Sec>
 

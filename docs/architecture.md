@@ -148,5 +148,5 @@ Top-level folders: `project-overview.md`; pages, components and hooks: `componen
 7. **`competition_videos` saved by delete-then-insert without a transaction** — a network cut in between empties the list. Accepted while one admin edits; the fix is an RPC like `set_camp_coaches`, which already does it for camps.
 8. **Uploaded file type is not verified** (no magic-byte check); bounded by admin-only writes.
 9. **Admin rights rest on a dashboard setting.** Policies check `authenticated`, not a given account: re-enabling sign-ups would give every new account write access.
-10. **Storage files are not backed up**, and the database cannot be rebuilt without a backup. See `recovery.md`.
+10. **The database cannot be rebuilt without a backup.** Storage files and dumps are copied to a private Google Cloud Storage bucket by the `copie-externe` job, which stays skipped until the `GCS_BUCKET` variable is set. See `recovery.md`.
 11. **Two parallel grid implementations** (`compoGrids.js` and `France2026.jsx`'s `RAW_GRIDS`) — intentional, but a rules change must be applied twice.

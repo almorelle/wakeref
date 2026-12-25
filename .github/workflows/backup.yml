@@ -5,6 +5,9 @@ on:
     - cron: '0 3 * * *' # Tous les jours à 3h UTC
   workflow_dispatch:     # Déclenchement manuel possible
 
+# Aucun droit par défaut sur le repo ; `copie-externe` demande les siens.
+permissions: {}
+
 jobs:
   backup:
     runs-on: ubuntu-latest
@@ -103,3 +106,66 @@ jobs:
               -H "Content-Type: application/json" \
               -d "{\"prefixes\": ${OLD}}" | jq -r '.[] | "Supprimé : \(.name)"'
           fi
+
+  # Copie des fichiers (`videos`) et des dumps (`backups`) hors de Supabase, dans
+  # un bucket Google Cloud Storage. Job à part : une panne ici n'empêche pas la
+  # sauvegarde de la base. Ignoré tant que la variable GCS_BUCKET n'existe pas.
+  # Mise en place et restauration : docs/recovery.md
+  copie-externe:
+    needs: backup
+    if: vars.GCS_BUCKET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # jeton OIDC échangé contre un accès Google : aucune clé stockée
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Install rclone
+        env:
+          VERSION: 1.76.1
+          SHA256: 4518e2fe43af85d241153f03e85e0fc16f52d89c07425fc500cfa23b8b59d108
+        run: |
+          set -euo pipefail
+          DEB="$RUNNER_TEMP/rclone.deb"
+          curl -fsSL -o "$DEB" "https://downloads.rclone.org/v${VERSION}/rclone-v${VERSION}-linux-amd64.deb"
+          echo "${SHA256}  ${DEB}" | sha256sum -c -
+          sudo dpkg -i "$DEB"
+
+      - name: Copy storage to Google Cloud
+        env:
+          BUCKET: ${{ vars.GCS_BUCKET }}
+          RCLONE_CONFIG_SUPABASE_TYPE: s3
+          RCLONE_CONFIG_SUPABASE_PROVIDER: Other
+          RCLONE_CONFIG_SUPABASE_ENDPOINT: ${{ secrets.SUPABASE_URL }}/storage/v1/s3
+          RCLONE_CONFIG_SUPABASE_REGION: ${{ vars.SUPABASE_S3_REGION }}
+          RCLONE_CONFIG_SUPABASE_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_SUPABASE_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_GCS_TYPE: google cloud storage
+          RCLONE_CONFIG_GCS_ENV_AUTH: "true"
+          RCLONE_CONFIG_GCS_BUCKET_POLICY_ONLY: "true"
+          RCLONE_CONFIG_GCS_NO_CHECK_BUCKET: "true"
+        run: |
+          set -euo pipefail
+          # Les logs d'un repo public sont publics : les noms de fichiers
+          # (brouillons compris) sont retirés des messages d'erreur.
+          sans_nom() { sed -E 's/(ERROR|NOTICE) *: .*: /\1 : <fichier> : /'; }
+          for B in videos backups; do
+            N=$(rclone size "supabase:$B" --json 2> >(sans_nom >&2) | jq .count)
+            [ "$N" -gt 0 ] || { echo "::error::Bucket $B vide ou illisible"; exit 1; }
+            # `copy` et non `sync` : un fichier effacé par erreur sur Supabase reste
+            # dans la copie. `--size-only` : évite une requête par fichier, et un
+            # fichier remplacé change de taille en pratique.
+            rclone copy "supabase:$B" "gcs:$BUCKET/$B" --size-only 2> >(sans_nom >&2)
+            rclone check "supabase:$B" "gcs:$BUCKET/$B" --size-only --one-way 2> >(sans_nom >&2)
+            echo "$B : $N fichier(s) sur Supabase, tous présents dans la copie"
+          done

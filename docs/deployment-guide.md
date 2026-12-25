@@ -13,6 +13,7 @@ Vercel (static hosting + CDN)        Supabase (managed, free plan)
                                      ├─ Storage: `videos` (public, 25 MB/file, admin-only listing), `backups` (private)
                                      └─ Edge Functions: send-contact, notify-{video,competition,camp}-submission
 GitHub Actions ─ daily pg_dump ─────────────────────► Supabase `backups` bucket
+               └ then `videos` + `backups` ──────────► Google Cloud Storage (off-site copy)
 ```
 
 ## Vercel configuration (`vercel.json`)
