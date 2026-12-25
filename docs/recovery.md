@@ -17,12 +17,18 @@
 
 `.github/workflows/backup.yml`, chaque jour (prévu à 03:00 UTC, souvent quelques heures plus tard) et à la demande : `gh workflow run backup.yml`.
 
-Fichier `backup_AAAA-MM-JJ.tar.gz`, dans le bucket privé `backups` :
+Tout va dans un bucket Google Cloud Storage privé, à Paris. Rien n'est gardé dans Supabase, qui disparaîtrait avec le projet à sauver.
+
+**La base**, dans `gs://<bucket>/backups/backup_AAAA-MM-JJ.tar.gz`, effacée au bout d'un an :
 
 - `public.sql` : tout le schéma `public`, données, policies **et droits** ;
 - `auth.sql` : le compte admin (`auth.users`, `auth.identities`).
 
-Conservation : 30 jours, au moins les 14 dernières, et la première de chaque mois sans limite.
+**Les fichiers** du bucket Supabase `videos` (vidéos, affiches, logos, photos, miniatures), dans `gs://<bucket>/videos/…`, aux mêmes chemins. Seuls les fichiers nouveaux ou de taille différente sont transférés, et un fichier effacé sur Supabase **reste** dans la copie.
+
+L'ancienne version d'un fichier remplacé est gardée 90 jours. Mise en place : [Installer la sauvegarde](#installer-la-sauvegarde).
+
+⚠️ Si le job échoue, il n'y a **plus aucun nouveau dump** : ne pas ignorer l'e-mail d'échec de GitHub.
 
 **Pas dans la sauvegarde :**
 
@@ -30,16 +36,6 @@ Conservation : 30 jours, au moins les 14 dernières, et la première de chaque m
 - les webhooks, retirés exprès : ils portent `WAKEREF_HOOK_SECRET` en clair ;
 - les réglages du dashboard (Auth, clés API) ;
 - ce qui vit dans le navigateur : heats des juges, corpus vocal.
-
-### Copie externe
-
-Après chaque sauvegarde, le job `copie-externe` copie les buckets `videos` et `backups` vers un bucket Google Cloud Storage privé, aux mêmes chemins : `gs://<bucket>/videos/…` et `gs://<bucket>/backups/…`. Seuls les fichiers nouveaux ou de taille différente sont transférés.
-
-- Un fichier effacé sur Supabase **reste** dans la copie.
-- L'ancienne version d'un fichier remplacé est gardée 90 jours.
-- Les dumps y sont effacés au bout d'un an.
-
-Le job est ignoré tant que la variable GitHub `GCS_BUCKET` n'existe pas : voir [Installer la copie externe](#installer-la-copie-externe).
 
 Les sauvegardes contiennent des données privées : ne pas les mettre dans le repo, qui est public.
 
@@ -50,8 +46,6 @@ gcloud storage rm --all-versions "gs://<bucket>/videos/<chemin>"
 ```
 
 ## Récupérer une sauvegarde
-
-Supabase → **Storage → backups** → télécharger le fichier. Si le projet est perdu, prendre la copie externe :
 
 ```bash
 gcloud storage ls "gs://<bucket>/backups/"
@@ -135,7 +129,7 @@ scripts/restore.sh neuf ~/Downloads/backup_AAAA-MM-JJ.tar.gz
 unset TARGET_DB_URL
 ```
 
-Le script refuse une base qui a déjà des tables et charge tout en une transaction : en cas d'erreur, la cible reste vide. Il recrée aussi les buckets, puis vérifie le nombre de lignes, la RLS, les vues et les droits d'`anon`. Ne pas mettre en ligne s'il signale un écart.
+Le script refuse une base qui a déjà des tables et charge tout en une transaction : en cas d'erreur, la cible reste vide. Il recrée aussi le bucket `videos`, puis vérifie le nombre de lignes, la RLS, les vues et les droits d'`anon`. Ne pas mettre en ligne s'il signale un écart.
 
 Si l'échec vient de `auth.sql`, relancer avec `--sans-auth` et créer le compte admin à la main (**Authentication → Users**).
 
@@ -161,7 +155,7 @@ Ne pas lancer `wakeref_post_restore.sql` ensuite : l'archive contient déjà tou
   - `competition_submissions` → `notify-competition-submission`
   - `camp_submissions` → `notify-camp-submission`
 - [ ] **Vercel** : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, puis redéployer. Mettre à jour `.env.local`.
-- [ ] **GitHub** : secrets `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` et variable `SUPABASE_S3_REGION`, puis `gh workflow run backup.yml` et vérifier qu'il passe.
+- [ ] **GitHub** : secrets `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` et variable `SUPABASE_S3_REGION`, puis `gh workflow run backup.yml` et vérifier qu'il passe.
 - [ ] Contrôler le site : catalogue, une figure avec vidéo, agendas, envoi d'une proposition (e-mail reçu).
 
 ## Anciennes sauvegardes
@@ -190,7 +184,7 @@ docker rm -f $C
 
 Puis `scripts/restore.sh neuf converti.tar.gz --sans-auth`. Avec ces dumps, `post_restore` échoue tant que les migrations manquantes ne sont pas passées.
 
-## Installer la copie externe
+## Installer la sauvegarde
 
 À faire une fois. Aucune clé Google n'est créée : GitHub prouve son identité à Google à chaque exécution, et seule la branche `main` de ce repo est acceptée. Prérequis : `gcloud auth login`, et la facturation active sur le projet GCP.
 

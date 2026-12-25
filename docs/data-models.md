@@ -379,4 +379,4 @@ RLS is enabled on all 23 tables.
 3. After any `create view`, re-apply `security_invoker = true`.
 4. Keep `src/data/categories.js` in sync, and `page_routes` ↔ `src/lib/pageViews.js` (`node scripts/test-page-routes.mjs`).
 
-Backups: `.github/workflows/backup.yml` dumps the `public` schema (data and grants) and the admin account daily into the private `backups` bucket. Retention: 30 days, at least the 14 latest, and the first of each month kept forever. Restore: [recovery.md](./recovery.md).
+Backups: `.github/workflows/backup.yml` dumps the `public` schema (data and grants) and the admin account daily into a private Google Cloud Storage bucket, kept one year; the `videos` bucket is copied there too. Restore: [recovery.md](./recovery.md).

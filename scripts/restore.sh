@@ -176,8 +176,6 @@ awk '/^-- 7\. STORAGE BUCKET/ {c=1} /^-- 8\. GRANTS/ {c=0} c' \
   "$RACINE/scripts/wakeref_post_restore.sql" > "$TMP/storage.sql"
 [ "$(grep -c '^create policy' "$TMP/storage.sql")" = 3 ] \
   || stop "Section Storage introuvable ou modifiée dans wakeref_post_restore.sql."
-echo "insert into storage.buckets (id, name, public) values ('backups', 'backups', false) on conflict do nothing;" \
-  >> "$TMP/storage.sql"
 
 set -- --single-transaction -f /r/avant.sql -f /r/public.sql -f /r/storage.sql
 [ "$OPTION" = --sans-auth ] || set -- "$@" -f /r/auth.sql

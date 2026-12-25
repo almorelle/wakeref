@@ -143,7 +143,7 @@ Accessed via `supabase.storage.from('videos')`:
 
 Naming conventions (resolved by name, not by a stored reference): `thumbnails/<shortcode>.jpg` (YouTube/Instagram thumbnails, shared by figure and competition videos), `competitions/tours/<slug>.png` (tour logo from `slugify(tour_name)` — PNG only), `competitions/ffsnw.png` (federal logo). Posters, logos and photos are stored by path instead: `competitions/`, `camps/`, `coachs/`, `parks/`, with UUID names.
 
-The private `backups` bucket is written by the daily GitHub Action and never read by the app.
+Backups live outside Supabase, in a private Google Cloud Storage bucket the app never touches (see `recovery.md`).
 
 ---
 

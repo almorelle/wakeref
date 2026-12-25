@@ -121,7 +121,7 @@ Top-level folders: `project-overview.md`; pages, components and hooks: `componen
 
 - `npm run dev` / `npm run build` (generates `public/sitemap.xml` best-effort) / `npm run lint`. See `development-guide.md`.
 - Static `dist/` on Vercel with two `VITE_*` env vars; schema restored from a backup with `scripts/restore.sh`, then numbered migrations; Edge Functions, secrets and three webhooks configured separately. See `deployment-guide.md`.
-- Daily `pg_dump` GitHub Action to the `backups` bucket; restore procedure in `recovery.md`.
+- Daily GitHub Action: `pg_dump` and a copy of the `videos` bucket, to a private Google Cloud Storage bucket; restore procedure in `recovery.md`.
 
 ## Testing strategy
 
@@ -148,5 +148,5 @@ Top-level folders: `project-overview.md`; pages, components and hooks: `componen
 7. **`competition_videos` saved by delete-then-insert without a transaction** — a network cut in between empties the list. Accepted while one admin edits; the fix is an RPC like `set_camp_coaches`, which already does it for camps.
 8. **Uploaded file type is not verified** (no magic-byte check); bounded by admin-only writes.
 9. **Admin rights rest on a dashboard setting.** Policies check `authenticated`, not a given account: re-enabling sign-ups would give every new account write access.
-10. **The database cannot be rebuilt without a backup.** Storage files and dumps are copied to a private Google Cloud Storage bucket by the `copie-externe` job, which stays skipped until the `GCS_BUCKET` variable is set. See `recovery.md`.
+10. **The database cannot be rebuilt without a backup.** The daily job is the only source of dumps, so a failing run must not be ignored. See `recovery.md`.
 11. **Two parallel grid implementations** (`compoGrids.js` and `France2026.jsx`'s `RAW_GRIDS`) — intentional, but a rules change must be applied twice.

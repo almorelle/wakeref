@@ -10,10 +10,9 @@ WakeRef deploys as a **static SPA on Vercel**, backed by a **Supabase** project 
 Vercel (static hosting + CDN)        Supabase (managed, free plan)
 └─ dist/ (Vite build)                ├─ PostgreSQL (RLS, 2 views, 26 RPCs, triggers)
    served at https://wakeref.app     ├─ Auth (single admin)
-                                     ├─ Storage: `videos` (public, 25 MB/file, admin-only listing), `backups` (private)
+                                     ├─ Storage: `videos` (public, 25 MB/file, admin-only listing)
                                      └─ Edge Functions: send-contact, notify-{video,competition,camp}-submission
-GitHub Actions ─ daily pg_dump ─────────────────────► Supabase `backups` bucket
-               └ then `videos` + `backups` ──────────► Google Cloud Storage (off-site copy)
+GitHub Actions ─ daily pg_dump + copy of `videos` ───► Google Cloud Storage (private bucket)
 ```
 
 ## Vercel configuration (`vercel.json`)
@@ -78,7 +77,7 @@ Vendor chunking (`build.rolldownOptions.advancedChunks` — Vite 8 / rolldown, *
 
 ## Backups & disaster recovery
 
-Backup contents, retention, restore steps and the relaunch checklist: **[recovery.md](./recovery.md)**, the only procedure. The daily job is `.github/workflows/backup.yml`; **GitHub secrets:** `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
+Backup contents, retention, restore steps and the relaunch checklist: **[recovery.md](./recovery.md)**, the only procedure. The daily job is `.github/workflows/backup.yml`; **GitHub secrets:** `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY`; **variables:** `GCS_BUCKET`, `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `SUPABASE_S3_REGION`.
 
 ## Observability
 
