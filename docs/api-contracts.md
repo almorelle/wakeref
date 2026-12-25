@@ -1,13 +1,13 @@
 # API Contracts — WakeRef
 
-> Generated: 2026-06-11 · Updated: 2026-09-30 (full rescan / deep)
+> Generated: 2026-06-11 · Updated: 2026-12-25 (camps, coaches, parks, backups)
 
 WakeRef has **no custom HTTP/REST API layer of its own**. The browser talks straight to Supabase:
 
 1. **PostgREST** — auto-generated REST over the `public` schema, through `@supabase/supabase-js` (`.from(...)`, `.rpc(...)`). What a client may do is governed entirely by **RLS policies + grants** (see `data-models.md`).
 2. **Postgres RPC functions** — the explicit, hand-written contract for anything that shouldn't be a raw table query.
 3. **Supabase Storage** — the public `videos` bucket.
-4. **Supabase Edge Functions** (Deno) — three server-side endpoints for transactional email.
+4. **Supabase Edge Functions** (Deno) — four server-side endpoints for transactional email.
 
 The singleton client lives at `src/lib/supabase.js`, created from `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (it throws at startup if either is missing).
 
@@ -15,7 +15,7 @@ The singleton client lives at `src/lib/supabase.js`, created from `VITE_SUPABASE
 
 ## 1. RPC functions (the explicit contract)
 
-21 callable functions, all defined in `scripts/wakeref_post_restore.sql`. Every `security definer` one pins `set search_path = public`.
+26 callable functions (trigger functions aside), all defined in `scripts/wakeref_post_restore.sql`. Every `security definer` one pins `set search_path = public`.
 
 ### Public (`anon` + `authenticated`)
 
@@ -28,13 +28,15 @@ The singleton client lives at `src/lib/supabase.js`, created from `VITE_SUPABASE
 | `track_figure_view(fig_id int)` | `void` | **definer** | `hooks/useTrackFigureView` (in `FigureDetail`) |
 | `track_page_view(p text)` | `void` | **definer**, bounded by the `page_routes` whitelist | `hooks/useTrackPageView` (in `PublicLayout`) |
 | `track_competition_view(cid bigint)` | `void` | **definer**, published comps only | `hooks/useTrackCompetitionView` (in `CompetitionDetail`) |
+| `track_camp_view(cid bigint)` | `void` | **definer**, published camps only | `hooks/useTrackCampView` (in `CampDetail`) |
+| `track_coach_view(cid bigint)` | `void` | **definer**, coaches linked to a published camp only | `hooks/useTrackCoachView` (in `CoachDetail`) |
 | `get_composition(cid text)` | `table(name, data jsonb)` | **definer** | `Compo` (`/composition/:id`) |
 | `get_parcours(code text)` | `table(id, name, data jsonb)` | **definer** | `lib/judge/api.js` → `JudgeView` (`/juge/:code`) |
 | `list_judge_runs(p_discipline = null, p_difficulty = null)` | run metadata — **no `solution`** | **definer** | `JudgeTraining` |
 | `get_judge_run_solution(p_id bigint)` | `table(grid_key, solution jsonb)` | **definer** | `JudgeTraining` (on "Évaluer") |
 | `immutable_unaccent(text)` | `text` | immutable | internal (index + search) |
 
-The definer functions exist for one reason: they are the **only** public path into tables that grant `anon` nothing (`compositions`, `parcours`, `judge_runs`) or into write-only counters (`figure_views`, `page_views`, `competition_views`). Each write RPC silently ignores an unknown target (`where exists …`) rather than raising.
+The definer functions exist for one reason: they are the **only** public path into tables that grant `anon` nothing (`compositions`, `parcours`, `judge_runs`) or into write-only counters (`figure_views`, `page_views`, `competition_views`, `camp_views`, `coach_views`). Each write RPC silently ignores an unknown target (`where exists …`) rather than raising.
 
 ### Admin only (`authenticated`)
 
@@ -49,8 +51,11 @@ The definer functions exist for one reason: they are the **only** public path in
 | `page_view_stats()` | per `page_routes` row: `views_30d, views_365d, views_total` (never-viewed pages at 0) | `AdminViews` |
 | `page_view_span()` | `(first_day, last_day, views_total)` | `AdminViews` |
 | `competition_view_stats()` | every published comp with `date_precision`, `tour_name`, `cancelled`, `views_30d`, `views_total` | `AdminViews` |
+| `camp_view_stats()` | every published camp with `date_precision`, `cancelled`, `views_30d`, `views_total` | `AdminViews` |
+| `coach_view_stats()` | every public coach with `views_30d`, `views_total` — **never to be shown or sorted by on a public page** | `AdminViews` |
+| `set_camp_coaches(cid bigint, ids bigint[])` | `void` — replaces a camp's coach list in one transaction, array order = display order | `CampForm` |
 
-The seven stats functions are **deliberately not `security definer`**: they read with the caller's rights, so the admin-only RLS on the counter tables still applies. They count views, not visitors — `/admin/vues` says so on screen and must keep doing so.
+The nine stats functions are **deliberately not `security definer`**: they read with the caller's rights, so the admin-only RLS on the counter tables still applies. They count views, not visitors — `/admin/vues` says so on screen and must keep doing so.
 
 ### Notes on specific functions
 
@@ -71,16 +76,20 @@ The seven stats functions are **deliberately not `security definer`**: they read
 | `videos` | SELECT (non-takedown) | full |
 | `competitions` | SELECT (`published`) | full |
 | `competition_videos` | SELECT (published parent) | full |
+| `camps` | SELECT (`published`) | full |
+| `camp_coaches` | SELECT (published camp) | full |
+| `coaches` | SELECT (linked to a published camp) | full |
+| `parks` | SELECT (linked to a published competition or camp) | full |
 | `video_submissions` | INSERT (6 content columns) | SELECT, UPDATE |
 | `takedown_requests` | INSERT (`video_id, name, email, message`) | SELECT |
-| `competition_submissions` | INSERT (`name, date_text, url`) | SELECT, UPDATE |
-| `compositions` | INSERT | SELECT, DELETE |
+| `competition_submissions`, `camp_submissions` | INSERT (`name, date_text, url`) | SELECT, UPDATE |
+| `compositions` | INSERT (`id, name, score, data`) | SELECT, DELETE |
 | `page_routes` | SELECT | SELECT |
-| `figure_views`, `page_views`, `competition_views` | — (RPC only) | SELECT |
+| `figure_views`, `page_views`, `competition_views`, `camp_views`, `coach_views` | — (RPC only) | SELECT |
 | `judge_runs` | — (RPC only) | full |
 | `parcours` | — (RPC only) | full |
 
-Public inserts into the four inboxes are rate-limited by triggers and fail with `errcode PT429` + a French message that the forms surface (see `data-models.md` → *Rate limits*).
+Public inserts into the four inboxes and `compositions` are rate-limited by triggers and fail with `errcode PT429` + a French message that the forms surface (see `data-models.md` → *Rate limits*).
 
 ### Page → data-access map
 
@@ -94,7 +103,10 @@ Public inserts into the four inboxes are rate-limited by triggers and fail with 
 | `Competitions` | `competitions` (explicit column list, published, `.limit(2000)`) |
 | `CompetitionDetail` | `competitions`, `competition_videos`, rpc `track_competition_view`; `VideoCards`, `RemoteLogo` |
 | `TourCompetitions` / `FederalCompetitions` | `competitions` — all years; federal page filters `affiliation = 'federal'` in the query, tour page matches `slugify(tour_name)` client-side (no column carries the slug) |
-| `SubmitCompetition` | `competition_submissions` (insert) |
+| `Camps` · `Coaches` | `camps` with their coaches and park (explicit column lists; coaches are grouped client-side by `lib/coaches.js`) |
+| `CampDetail` | `camps`, rpc `track_camp_view`; `RemoteLogo`, `CoachAvatar` |
+| `CoachDetail` | `coaches`, rpc `track_coach_view` |
+| `SubmitCompetition` · `SubmitCamp` | `competition_submissions` · `camp_submissions` (insert, through the shared `SubmitListing`) |
 | `Compo` | `figures` (dev-only slug-drift guard), `compositions` (insert), rpc `get_composition` |
 | `CompositionSimple` (`/grille-composition-old`) · `France2026` (`/grille-composition`) | none — fully local |
 | `JudgeTraining` (`/entrainement-juge`) | rpc `list_judge_runs`, `get_judge_run_solution`, Storage `getPublicUrl` |
@@ -103,17 +115,20 @@ Public inserts into the four inboxes are rate-limited by triggers and fail with 
 | `Contact` | Edge Function `send-contact` |
 | `SubmitVideo` | `figures`, `video_submissions` (insert) |
 | `Legal` | none — static |
-| `admin/AdminDashboard` | `figures`, `videos`, `video_submissions`, `takedown_requests`, `compositions`, `competitions`, `competition_submissions`, rpc `home_stats`, `figures_without_*`, `view_stats_totals`, Storage `list` |
+| `admin/AdminDashboard` | `figures`, `videos`, `video_submissions`, `takedown_requests`, `compositions`, `competitions`, `competition_submissions`, `camps`, `camp_submissions`, rpc `home_stats`, `figures_without_*`, `view_stats_totals`, Storage `list` |
 | `admin/AdminFigures` · `FigureForm` | `figures`, `figures_full`, `categories`, `prerequisites` |
 | `admin/AdminVideos` | `figures`, `videos`, Storage `upload`/`remove`; `VideoThumbField` |
 | `admin/AdminNoVideos` | `videos`, rpc `figures_without_*`, Storage `list` |
-| `admin/AdminSubmissions` · `AdminTakedowns` | `video_submissions` · `takedown_requests`, `videos` |
+| `admin/AdminTodo` | `takedown_requests`, `videos`, `video_submissions`, `competition_submissions`, `camp_submissions` |
 | `admin/AdminCompositions` | `compositions` |
 | `admin/AdminJudgeRuns` · `JudgeRunForm` | `judge_runs`, Storage `upload`/`remove`/`list` |
 | `admin/AdminParcours` · `ParcoursSetup` | `parcours` (via `lib/judge/api.js`) |
 | `admin/AdminCompetitions` · `CompetitionForm` | `competitions`, `competition_videos`, Storage `upload`/`remove`; `VideoThumbField` |
-| `admin/AdminCompetitionSubmissions` | `competition_submissions` |
-| `admin/AdminViews` | the seven admin stats RPCs |
+| `admin/AdminCamps` · `CampForm` | `camps`, rpc `set_camp_coaches`, Storage `upload`/`remove`; `CoachPicker`, `ParkPicker` |
+| `admin/AdminCoaches` · `CoachForm` | `coaches`, Storage `upload`/`remove` |
+| `admin/AdminParks` · `ParkForm` | `parks`, Storage `upload`/`remove` |
+| `admin/EntityPicker` (behind `CoachPicker` and `ParkPicker`) | `coaches` or `parks` (search, create in place) |
+| `admin/AdminViews` | the nine admin stats RPCs |
 | `admin/AdminSpecial` | none — a hand-held list of unlinked public pages |
 
 ---
@@ -126,7 +141,7 @@ Accessed via `supabase.storage.from('videos')`:
 - `upload` / `remove` — admin only. No UPDATE policy: replace = `remove` + `upload`, never `upsert`.
 - Every upload form must call `refusSiTropLourd()` (`lib/uploadLimits.js`: 25 MB video, 5 MB image) before uploading.
 
-Naming conventions (resolved by name, not by a stored reference): `thumbnails/<shortcode>.jpg` (YouTube/Instagram thumbnails, shared by figure and competition videos), `competitions/tours/<slug>.png` (tour logo from `slugify(tour_name)` — PNG only), `competitions/ffsnw.png` (federal logo).
+Naming conventions (resolved by name, not by a stored reference): `thumbnails/<shortcode>.jpg` (YouTube/Instagram thumbnails, shared by figure and competition videos), `competitions/tours/<slug>.png` (tour logo from `slugify(tour_name)` — PNG only), `competitions/ffsnw.png` (federal logo). Posters, logos and photos are stored by path instead: `competitions/`, `camps/`, `coachs/`, `parks/`, with UUID names.
 
 The private `backups` bucket is written by the daily GitHub Action and never read by the app.
 
@@ -141,8 +156,9 @@ Source under `supabase/functions/`. All read `RESEND_API_KEY` and `NOTIFY_EMAIL`
 | `send-contact` | browser — `supabase.functions.invoke('send-contact', { body })` in `Contact.jsx` | CORS preflight; POST only (405); validates the email format and caps `name` ≤ 120, `email` ≤ 254, `message` ≤ 5000 (400 otherwise, same bounds as the form's `maxLength`); strips line breaks from the name (it goes into the subject); **HTML-escapes** every field; 500 if a secret is unset. **No shared secret, no rate limit** — see below | from `contact@wakeref.app`, `reply_to` = sender |
 | `notify-video-submission` | DB webhook on `video_submissions` INSERT | **shared secret** `x-wakeref-hook` = `WAKEREF_HOOK_SECRET` (403 / 500 if unset); re-validates the payload (400 on bad shape; integer `figure_id`; links rendered only if `^https?://`); **HTML-escapes** every field | from `notifications@wakeref.app` |
 | `notify-competition-submission` | DB webhook on `competition_submissions` INSERT | **shared secret**: header `x-wakeref-hook` must equal `WAKEREF_HOOK_SECRET` (403 otherwise, 500 if unset); re-validates the payload (400 on bad shape, `^https?://` on the URL); **HTML-escapes** every field | from `notifications@wakeref.app` |
+| `notify-camp-submission` | DB webhook on `camp_submissions` INSERT | same code as `notify-competition-submission` (`_shared/notifySubmission.ts`), so the same guards; editing it means redeploying both | from `notifications@wakeref.app` |
 
-Why the secret: `verify_jwt` is satisfied by the anon key, which is public by construction — without it the function is a mail relay anyone can post to directly, bypassing the table's CHECKs and rate limit. Both webhook-invoked functions share the same secret. `send-contact` can't use one: it is called from the browser, so any secret would ship in the bundle. It is limited to what works without storing the message (the privacy policy promises contact messages only transit by e-mail): validation, bounds, escaping. A caller holding the anon key can still send well-formed messages to `NOTIFY_EMAIL` without any rate limit (see *Watch-items* in `architecture.md`).
+Why the secret: `verify_jwt` is satisfied by the anon key, which is public by construction — without it the function is a mail relay anyone can post to directly, bypassing the table's CHECKs and rate limit. The three webhook-invoked functions share the same secret. `send-contact` can't use one: it is called from the browser, so any secret would ship in the bundle. It is limited to what works without storing the message (the privacy policy promises contact messages only transit by e-mail): validation, bounds, escaping. A caller holding the anon key can still send well-formed messages to `NOTIFY_EMAIL` without any rate limit (see *Watch-items* in `architecture.md`).
 
 Responses: `{ ok: boolean }` (200 / 500), plus `{ ok: false, reason }` on the guarded function's rejections.
 
@@ -160,7 +176,7 @@ These keys are as much a contract as the SQL ones — renaming one silently drop
 | localStorage | `wakeref_compo` | `Compo` | current run draft (incl. `gridKey`) |
 | localStorage | `wakeref_composition_simple` | `CompositionSimple` | legacy composition draft |
 | localStorage | `wakeref_france2026` | `France2026` | France 2026 sheet state |
-| localStorage | `wakeref_figures_vues` · `wakeref_pages_vues` · `wakeref_competitions_vues` | `useTrack*View` via `lib/vuDuJour.js` | today's already-counted ids/patterns — **one key per counter**, replaced on the next day's first visit. `useTrackFigureView` also sweeps the legacy `wakeref_viewed_<id>_<date>` keys |
+| localStorage | `wakeref_figures_vues` · `wakeref_pages_vues` · `wakeref_competitions_vues` · `wakeref_camps_vues` · `wakeref_coachs_vues` | `useTrack*View` via `lib/vuDuJour.js` | today's already-counted ids/patterns — **one key per counter**, replaced on the next day's first visit. `useTrackFigureView` also sweeps the legacy `wakeref_viewed_<id>_<date>` keys |
 | localStorage | `wakeref_voice_figures` | `JudgeVoice`, `lib/judge/voice.js` | cached `figures_card` catalogue so the matcher works offline |
 | localStorage | `wakeref_heat_<code>` | `lib/judge/heatStore.js` | **the whole heat**: riders, runs, scores, cursors — autosaved per course code |
 | IndexedDB | `wakeref_voice_dataset` / `samples` | `lib/voiceDataset.js` | (audio blob, label) pairs; leaves the device only via explicit `.zip` export |
@@ -171,4 +187,4 @@ External runtime dependency: Whisper weights are fetched from the **Hugging Face
 
 ## Auth
 
-Email/password, admin-only, via Supabase Auth (`signInWithPassword`). No public sign-up — the single account is created in the Supabase dashboard. Session handling in `src/hooks/useAuth.js`; route guarding in `src/pages/admin/AdminLayout.jsx`, which is **UX only** — authorization is enforced server-side by the `authenticated`-role policies and grants.
+Email/password, admin-only, via Supabase Auth (`signInWithPassword`). Sign-ups are disabled in the Supabase dashboard — a setting nothing in the repo enforces, and the admin policies only check `authenticated`. The single account is created there. Session handling in `src/hooks/useAuth.js`; route guarding in `src/pages/admin/AdminLayout.jsx`, which is **UX only** — authorization is enforced server-side by the `authenticated`-role policies and grants.

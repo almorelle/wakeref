@@ -84,7 +84,7 @@ Roughly half the codebase is now judging tooling, and it follows different rules
 
 ### Seated (wakeboard assis) conventions
 
-Decisions taken when adding the seated spins/shifty/boardslide catalogue (spec: `_bmad-output/implementation-artifacts/spec-seated-discipline-facets.md`; the seed itself was a one-off applied in the Supabase editor — the live DB is the source of truth):
+Decisions taken when adding the seated spins/shifty/boardslide catalogue (the seed itself was a one-off applied in the Supabase editor — the live DB is the source of truth):
 
 - **`approach[]` is the entry-stance axis, per discipline.** Standing uses `hs` / `ts` (heelside/toeside); **seated uses `regular` / `fakie`** — `regular` = forward entry (facing the direction of travel), `fakie` = backward entry. `fakie` is the seated peer of the standing `ts` slot. There is **no** DB CHECK on this column, so the front carries the valid set: `FigureForm` shows hs/ts vs regular/fakie options conditionally on the figure's disciplines; `FigureDetail` maps all four to labels + decomp accent colors (hs=ambre, ts=violet, regular=cyan, fakie=rose). Add any new approach value in both places.
 - **Seated figure names leave the default implicit, mark only the variant.** Mirroring how "un 180" implies `hs fs` in standing, a seated spin is named bare (`FS 180`, `BS 360`) for `regular`, and prefixed `Fakie …` (`Fakie FS 180`) for `fakie`. **Never** prefix names with "Seated"/"Handi" — discipline is conveyed by the badge + filter, not the name (product invariant: *inclusion by filling, not labeling*).
@@ -121,13 +121,9 @@ Every route except `/` is lazy-loaded (`React.lazy` + `<Suspense>`). Three group
 
 ### Database setup
 
-**Restore from backup:**
-1. `psql "$SUPABASE_DB_URL" < backup_YYYY-MM-DD.sql`
-2. `scripts/wakeref_post_restore.sql` — recreates extensions, functions, view, RLS policies, grants, storage bucket
+**Restore from backup:** follow `docs/recovery.md` (the only procedure), through `scripts/restore.sh` (`local` = throwaway Docker Postgres to pick lost rows from, `neuf` = brand-new Supabase project). Never load a dump over the live DB: it recovers nothing and `psql` still exits 0. The script reuses section 7 (Storage) of `wakeref_post_restore.sql` — keep its `-- 7. STORAGE BUCKET` / `-- 8. GRANTS` markers.
 
-**From scratch:**
-1. `scripts/wakeref_post_restore.sql` — full schema (tables, views, RLS policies, triggers, bucket)
-2. Recreate admin account manually via Supabase Dashboard → Authentication → Users
+**From scratch without a backup is not possible**: no script creates the seven original tables nor the two enums. Restore a backup instead.
 
 **A policy is not a grant, and `wakeref_post_restore.sql` is not production.** RLS decides which ROWS a role may see; the `grant select` decides whether it may read the TABLE at all — both are required. A migration that creates a table with a policy but leaves its grant only in `post_restore` ships a table that works on a restored database and fails on the live one. That is exactly what happened to `figure_views` (migration `0001`, fixed by `0022`): it stayed invisible for months because the only reader, `most_viewed_figures`, is `security definer` and reads with the owner's rights. **Every migration that creates a table must carry its own grants**, and post_restore mirrors them — never the other way round.
 

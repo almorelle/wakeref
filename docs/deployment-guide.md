@@ -1,6 +1,6 @@
 # Deployment Guide — WakeRef
 
-> Generated: 2026-06-11 · Updated: 2026-09-30 (full rescan / deep)
+> Generated: 2026-06-11 · Updated: 2026-12-25 (camps, coaches, parks, backups)
 
 WakeRef deploys as a **static SPA on Vercel**, backed by a **Supabase** project (PostgreSQL + Auth + Storage + Edge Functions) on the free plan. There is no server to operate — the only build artifact is `dist/`.
 
@@ -8,10 +8,10 @@ WakeRef deploys as a **static SPA on Vercel**, backed by a **Supabase** project 
 
 ```
 Vercel (static hosting + CDN)        Supabase (managed, free plan)
-└─ dist/ (Vite build)                ├─ PostgreSQL (RLS, 2 views, 21 RPCs, triggers)
+└─ dist/ (Vite build)                ├─ PostgreSQL (RLS, 2 views, 26 RPCs, triggers)
    served at https://wakeref.app     ├─ Auth (single admin)
                                      ├─ Storage: `videos` (public, 25 MB/file, admin-only listing), `backups` (private)
-                                     └─ Edge Functions: send-contact, notify-video-submission, notify-competition-submission
+                                     └─ Edge Functions: send-contact, notify-{video,competition,camp}-submission
 GitHub Actions ─ daily pg_dump ─────────────────────► Supabase `backups` bucket
 ```
 
@@ -56,39 +56,33 @@ Vendor chunking (`build.rolldownOptions.advancedChunks` — Vite 8 / rolldown, *
 
 ## Supabase deployment pieces
 
-1. **Schema:** run `scripts/wakeref_post_restore.sql` in the SQL Editor (idempotent). On an existing database, apply new `scripts/migrations/NNNN-*.sql` files by hand, in order.
-2. **Admin user:** Authentication → Users.
+1. **Schema:** a new project is restored from a backup with `scripts/restore.sh` ([recovery.md](./recovery.md)) — `wakeref_post_restore.sql` fails on an empty project. On an existing database, apply new `scripts/migrations/NNNN-*.sql` files by hand, in order.
+2. **Admin user:** comes with the backup; otherwise Authentication → Users. **Sign-ups must be disabled** (Authentication → Sign In / Providers): any signed-in account gets the admin's write access.
 3. **Edge Functions + secrets:**
    ```bash
    npx supabase functions deploy send-contact --project-ref <ref>
    npx supabase functions deploy notify-video-submission --project-ref <ref>
    npx supabase functions deploy notify-competition-submission --project-ref <ref>
+   npx supabase functions deploy notify-camp-submission --project-ref <ref>
    npx supabase secrets set RESEND_API_KEY=re_... NOTIFY_EMAIL=you@example.com WAKEREF_HOOK_SECRET=<random> --project-ref <ref>
    ```
 4. **Webhooks** (Database → Webhooks, INSERT, *Supabase Edge Functions*):
    - `video_submissions` → `notify-video-submission`;
-   - `competition_submissions` → `notify-competition-submission`.
+   - `competition_submissions` → `notify-competition-submission`;
+   - `camp_submissions` → `notify-camp-submission`.
 
-   **Both** send the header **`x-wakeref-hook: <WAKEREF_HOOK_SECRET>`** (403 without it; 500 if the secret isn't set — a loud failure on purpose).
+   **All three** send the header **`x-wakeref-hook: <WAKEREF_HOOK_SECRET>`** (403 without it; 500 if the secret isn't set — a loud failure on purpose).
 5. **Resend:** the `wakeref.app` sender domain must be verified for `contact@` and `notifications@`.
 6. **Storage assets placed by hand:** tour logos at `competitions/tours/<slug>.png` (PNG only — the slug of `tour_name`), the federal logo at `competitions/ffsnw.png`. A missing file degrades to text, never to a broken image.
 
 ## Backups & disaster recovery
 
-`.github/workflows/backup.yml`: daily at **03:00 UTC** + manual dispatch; `pg_dump` (PostgreSQL 17, `--no-owner --no-acl --format=plain`), gzipped, uploaded to the `backups` bucket via the Storage REST API; prunes dumps older than 30 days. **GitHub secrets:** `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
-
-**Restore:**
-```bash
-psql "$SUPABASE_DB_URL" < backup_YYYY-MM-DD.sql
-psql "$SUPABASE_DB_URL" < scripts/wakeref_post_restore.sql
-```
-
-What a DB backup does **not** hold: Storage files (videos, thumbnails, posters, logos) and anything device-local (judges' heats, the voice dataset).
+Backup contents, retention, restore steps and the relaunch checklist: **[recovery.md](./recovery.md)**, the only procedure. The daily job is `.github/workflows/backup.yml`; **GitHub secrets:** `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
 
 ## Observability
 
 - `@vercel/analytics` (`inject()` in `main.jsx`) and `@vercel/speed-insights` (`<SpeedInsights />` in `App.jsx`) — host-side, 30-day window.
-- **Home-made audience counters** in the DB (`figure_views`, `page_views`, `competition_views`), read at `/admin/vues`, never purged: no identifier, no IP, no cookie, so no consent banner. They count views, not visitors, bots included — read them relatively. The 2026-08-14 → 09-11 rows of the two newer counters were reconstructed from a Vercel export (totals exact, daily split estimated).
+- **Home-made audience counters** in the DB (`figure_views`, `page_views`, `competition_views`, `camp_views`, `coach_views`), read at `/admin/vues`, never purged: no identifier, no IP, no cookie, so no consent banner. They count views, not visitors, bots included — read them relatively. The 2026-08-14 → 09-11 rows of `page_views` and `competition_views` were reconstructed from a Vercel export (totals exact, daily split estimated).
 
 ## Operational notes
 

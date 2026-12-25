@@ -1,8 +1,8 @@
 ---
 project_name: 'wakeref'
 user_name: 'Wushu'
-date: '2026-09-02'
-previous_date: '2026-06-13'
+date: '2026-12-25'
+previous_date: '2026-09-02'
 sections_completed: ['technology_stack', 'build_lint_verification', 'architecture_guardrails', 'data_layer', 'security', 'i18n_ui', 'domain_model', 'judging_modules']
 status: 'complete'
 rule_count: 76
@@ -48,7 +48,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 ### Architecture guardrails (do NOT)
 
-- Do NOT add a server / API layer — the backend is Postgres (RLS + views + RPCs) plus 3 Deno Edge Functions.
+- Do NOT add a server / API layer — the backend is Postgres (RLS + views + RPCs) plus 4 Deno Edge Functions.
 - Do NOT add a CSS framework or component library — UI is **CSS Modules** + global tokens in `src/index.css` (`[data-theme]` theming).
 - Do NOT import Tabler icons directly in a component — extend the `Icon` wrapper's name map instead.
 - Do NOT put domain logic in components. Scoring (`lib/compoGrids.js`), diffing (`lib/judgeDiff.js`), course/run models (`lib/judge/*`) and the voice pipeline (`voiceMatch.js`, `normalizeJib.js`, `whisperStt.js`) are React-free modules. **`compoGrids.js` must stay React-free** — it is imported by both `Compo` and `RunSaisie`, and a React import there re-creates the cycle it was extracted to break.
@@ -64,21 +64,22 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - **Built-on tree** (`built_on_id`) is kept acyclic by a DB trigger; `built_on_id` must point at the **base** of a switch group, never at the switch (otherwise progression breaks).
 - **Search** goes through `src/lib/searchFigures.js` (query expansion -> parallel `search_figures` RPC -> intersect by id -> natural sort), not raw `ilike`.
 - `.single()` returns `{ data: null, error }` on not-found (not an exception) — handle it.
-- **Schema is hand-managed, no migration tool**: apply in the Supabase SQL editor, then mirror into `scripts/wakeref_post_restore.sql` (executable: views/functions/RLS/grants/triggers/bucket) AND `scripts/wakeref_schema.sql` (reference dump of tables only). One-offs go in `scripts/migrations/`. Keep `src/data/categories.js` / `contexts.js` in sync.
+- **Schema is hand-managed, no migration tool**: apply in the Supabase SQL editor, then mirror into `scripts/wakeref_post_restore.sql` (views/functions/RLS/grants/triggers/bucket — does not run on an empty project; restoring goes through `scripts/restore.sh`, see `docs/recovery.md`) AND `scripts/wakeref_schema.sql` (reference dump of tables only). One-offs go in `scripts/migrations/`. Keep `src/data/categories.js` in sync.
 - Adding a `figures` column means adding it to `figures_full` (decomposition columns stay appended at the END for `create or replace` compatibility) and, if it belongs on cards, to `figures_card`. A **new table** needs `enable row level security` + explicit policies + grants; a **new RPC** needs an explicit `grant execute`.
-- **`competitions` / `competition_videos`** (agenda public, lot A) : pas de colonne statut (dérivée de la date), pas de discipline, aucune prose traduisible donc aucune colonne `_en` (les textes libres — `name`, `wakepark`, `tour_name` — sont des noms propres). `date_precision` (`day`|`year`) porte l'incertitude — pour une année seule, `date_start` = **31 décembre**, jamais affiché (dernier jour et non premier : la compet reste à venir tant que l'année court, et se range après les datées de la même année) (formatage dans `lib/competitionDates.js`, React-free, partagé avec le lot B). Le logo vit dans le bucket `videos` sous le préfixe `competitions/`. RLS : l'anon ne lit que `published = true`, et une vidéo n'est lisible que si sa compétition l'est. CHECK en base sur le schéma des URL (`^https?://`, le lot B les rend en `href`) et sur l'invariant 31 décembre — le formulaire n'est pas la frontière.
-- **`competition_submissions`** (lot C) : boîte publique à trois champs (`name`, `date_text` libre, `url` optionnelle). Ce n'est **pas** un brouillon de `competitions` — rien à l'écran ne distingue une saisie admin d'une soumission validée, donc tout ce qui s'affiche est réputé relu ; pas de chemin « on publie, on corrigera ». L'anon a `insert` seul, plafonné par trigger `security definer` à 10/minute, et la notification passe par le webhook Supabase → Edge Function `notify-competition-submission` (le webhook se configure au dashboard, rien dans le code).
-- Size/abuse caps live in the DB: `competition_submissions` 10 inserts/min; `compositions` 20 inserts/min + 50 KB JSON; `parcours.data` and `judge_runs.solution` 50 KB; `parcours.name` unique, 1-80 chars.
+- **`competitions` / `competition_videos`** (agenda public, lot A) : pas de colonne statut (dérivée de la date), pas de discipline, aucune prose traduisible donc aucune colonne `_en` (les textes libres — `name`, `tour_name` — sont des noms propres). `date_precision` (`day`|`year`) porte l'incertitude — pour une année seule, `date_start` = **31 décembre**, jamais affiché (dernier jour et non premier : la compet reste à venir tant que l'année court, et se range après les datées de la même année) (formatage dans `lib/competitionDates.js`, React-free, partagé avec le lot B). Le lieu est une fiche `parks` (`park_id`), partagée avec les camps, sans page publique. Affiche et logo vivent dans le bucket `videos` sous le préfixe `competitions/`. RLS : l'anon ne lit que `published = true`, et une vidéo n'est lisible que si sa compétition l'est. CHECK en base sur le schéma des URL (`^https?://`, le lot B les rend en `href`) et sur l'invariant 31 décembre — le formulaire n'est pas la frontière.
+- **`competition_submissions`** (lot C) : boîte publique à trois champs (`name`, `date_text` libre, `url` optionnelle). Ce n'est **pas** un brouillon de `competitions` — rien à l'écran ne distingue une saisie admin d'une soumission validée, donc tout ce qui s'affiche est réputé relu ; pas de chemin « on publie, on corrigera ». L'anon a `insert` seul, plafonné par trigger `security definer` à 10/minute et 60/jour, et la notification passe par le webhook Supabase → Edge Function `notify-competition-submission` (le webhook se configure au dashboard, rien dans le code).
+- **`camps` / `coaches` / `camp_coaches` / `camp_submissions`** (wake camps) : jumeau allégé des compétitions (ni circuit, ni affiliation, ni live, ni vidéos), mêmes règles de dates. Un coach n'est public que par un camp publié. La liste des coachs d'un camp s'écrit par la RPC `set_camp_coaches`, en une transaction. Le formulaire public, la file admin et l'alerte e-mail sont partagés avec les compétitions (`SubmitListing`, `AdminTodo`, `_shared/notifySubmission.ts`). Toujours « camps », jamais « stages ».
+- Size/abuse caps live in the DB: the four public inboxes 10 inserts/min and 60/day; `compositions` 20 inserts/min, 200/day + 50 KB JSON; `parcours.data` and `judge_runs.solution` 50 KB; `parcours.name` unique, 1-80 chars.
 
 ### Security (RLS is the only boundary)
 
 - The Supabase **anon key is public by design** (shipped in the bundle) — all security rests on RLS. `AdminLayout`'s guard is UX-only. Every new table/view/RPC must get RLS policies + grants reviewed before shipping.
 - Keep `figures_full` and `figures_card` as `security_invoker = true` — recreating a view without it runs as owner and **leaks unpublished rows**.
 - `security definer` functions MUST pin `set search_path = public`.
-- **`judge_runs`, `parcours` and `figure_views` grant `anon` nothing.** Public access goes exclusively through `security definer` RPCs. Keep it that way: `list_judge_runs()` deliberately omits the `solution` column so a trainee can judge a run before revealing the answer — never widen it, and never embed a solution in a listing payload.
-- Auth is a **single admin; never add a public sign-up flow** — `authenticated` gets full CRUD via RLS.
+- **`judge_runs`, `parcours` and the view counters grant `anon` nothing.** `coach_views` figures must never reach a public page or its sort order. Public access goes exclusively through `security definer` RPCs. Keep it that way: `list_judge_runs()` deliberately omits the `solution` column so a trainee can judge a run before revealing the answer — never widen it, and never embed a solution in a listing payload.
+- Auth is a **single admin; never add a public sign-up flow, and keep sign-ups disabled in the dashboard** (the policies only check `authenticated`) — `authenticated` gets full CRUD via RLS.
 - RLS hides unpublished figures / takedown videos from `anon` — verify visibility **as anon**.
-- Public-insert inboxes are abuse vectors: only `compositions` (20/min) and `competition_submissions` (10/min) are rate-limited; `video_submissions` (fires a notification email) and `takedown_requests` are not. Anyone with a code can read a run via `get_composition(id)` or a course via `get_parcours(code)` — store nothing sensitive there.
+- Public-insert inboxes are abuse vectors: all are rate-limited by triggers, with column-scoped anon INSERT grants. The cap is global, not per submitter. `send-contact` has no cap. Anyone with a code can read a run via `get_composition(id)` or a course via `get_parcours(code)` — store nothing sensitive there.
 - **Don't tighten `Permissions-Policy` back to `microphone=()`** in `vercel.json`. An empty allowlist bans the feature for the site itself, not just third parties, and silently kills both voice surfaces in production while dev keeps working (the header isn't applied there). `microphone=(self)` is required and grants nothing on its own — the browser still prompts the user. `camera` and `geolocation` stay closed.
 
 ### i18n & UI conventions
@@ -101,7 +102,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - **Switch variant** = `is_switch` + `switch_of`. A figure and its switch form a **switch group** keyed by `coalesce(switch_of, id)` and **share videos** — don't attach the same video twice.
 - **`built_on_id`** = the simpler trick this one extends (a 540 is built on a 360); acyclic tree. DISTINCT from **`prerequisites`** (many-to-many "should know first"). Don't conflate them.
 - **Rotation decomposition** is driven by `spin` / `inverts` / `rewind_degs` / `rotation_type` (subset of {`ole`, `handle_pass`}). All the logic (rotation units, `fs`=clockwise / `bs`=counter-clockwise, rewind rules) lives in `src/lib/trickDecomposition.js` — extend it THERE.
-- **Contexts** are `kicker`, `feature`, `flat`, `air_trick` (`src/data/contexts.js`). The `jib` context was renamed to `feature`; the `Jib` **category** (id 9, formerly "Slides") is a separate concept.
+- **Contexts** are `kicker`, `feature`, `flat`, `air_trick` (no DB CHECK, no shared list). The `jib` context was renamed to `feature`; the `Jib` **category** (id 9, formerly "Slides") is a separate concept.
 - **Categories**: 14 fixed entries, mirrored in `src/data/categories.js` (icons/colors) and the `categories` table — keep both in sync.
 
 ### Judging modules (`/entrainement-juge`, `/juge`, `/grille-composition`)
@@ -129,4 +130,4 @@ _This file contains critical rules and patterns that AI agents must follow when 
 - Update when the stack, schema, or conventions change — especially the version pins, the data-layer/security rules, and the judging-module invariants.
 - Regenerate with `/bmad-generate-project-context` after any large feature; the last full pass followed a `bmad-document-project` deep rescan of `docs/`.
 
-Last Updated: 2026-09-02
+Last Updated: 2026-12-25

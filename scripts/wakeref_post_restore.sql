@@ -728,6 +728,15 @@ create table if not exists public.competition_views (
 
 create index if not exists competition_views_day_idx on competition_views (day);
 
+-- Parcours de compétition : édité dans l'admin, chargé par son code à /juge/<code>.
+create table if not exists public.parcours (
+  id          text        primary key,  -- code partageable
+  name        text        not null unique check (char_length(name) between 1 and 80),
+  data        jsonb       not null check (pg_column_size(data) <= 51200),  -- { cableSpin, nbPoulies, poulieStart, parcours }
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
 -- Runs de référence du module d'entraînement juge. Une vidéo de run = une
 -- solution fixe (snapshot Compo : entries + jibPasses + otherEntries + gridKey).
 -- Authoré en admin, taggé par niveau (easy/medium/hard) ; l'anon n'y accède

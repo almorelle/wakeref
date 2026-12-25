@@ -19,16 +19,39 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client-17
 
+      # Archive = public.sql (schéma public, données ET droits) + auth.sql (compte
+      # admin). Pas de dump complet : les schémas gérés par Supabase existent déjà
+      # dans un projet neuf, et leurs erreurs masqueraient les vraies.
+      # Se restaure avec scripts/restore.sh ; procédure : docs/recovery.md
       - name: Run pg_dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          set -euo pipefail
           DATE=$(date +%Y-%m-%d)
-          /usr/lib/postgresql/17/bin/pg_dump "${{ secrets.SUPABASE_DB_URL }}" \
-            --no-owner \
-            --no-acl \
-            --format=plain \
-            --file=backup_${DATE}.sql
-          gzip backup_${DATE}.sql
-          echo "BACKUP_FILE=backup_${DATE}.sql.gz" >> $GITHUB_ENV
+          PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump
+          # Sans --no-acl : les droits par colonne d'anon font partie de la sauvegarde.
+          "$PG_DUMP" "$SUPABASE_DB_URL" --no-owner --schema=public --file=brut.sql
+          # Retirés : le schéma (il existe déjà), les privilèges de supabase_admin
+          # (`postgres` ne peut pas les poser) et les webhooks, qui portent leur
+          # secret en clair et appelleraient l'ancien projet.
+          sed -E \
+            -e '/^CREATE SCHEMA public;$/d' \
+            -e '/^ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin /d' \
+            -e '/^CREATE TRIGGER .* EXECUTE FUNCTION supabase_functions\.http_request\(/d' \
+            brut.sql > public.sql
+          "$PG_DUMP" "$SUPABASE_DB_URL" --no-owner --no-acl --data-only --strict-names \
+            --table=auth.users --table=auth.identities --file=auth.sql
+          # Un dump vide ou sans droits ne doit pas passer pour une sauvegarde.
+          awk '/^COPY public\.figures /{c=1;next} c&&/^\\\.$/{exit} c{n++} END{exit !n}' public.sql \
+            || { echo "::error::Aucune figure dans le dump"; exit 1; }
+          grep -q '^GRANT .* TO anon;$' public.sql \
+            || { echo "::error::Aucun droit dans le dump"; exit 1; }
+          if grep -q 'x-wakeref-hook' public.sql; then
+            echo "::warning::Un webhook, avec son secret, est resté dans le dump"
+          fi
+          tar -czf "backup_${DATE}.tar.gz" public.sql auth.sql
+          echo "BACKUP_FILE=backup_${DATE}.tar.gz" >> "$GITHUB_ENV"
 
       - name: Upload to Supabase Storage
         env:
@@ -61,11 +84,12 @@ jobs:
             -H "apikey: ${SUPABASE_SERVICE_KEY}" \
             -H "Content-Type: application/json" \
             -d '{"prefix": "", "limit": 1000, "sortBy": {"column": "name", "order": "asc"}}')
+          # `.sql.gz` = ancien format (avant le 2026-12-25), purgé selon la même règle.
           # Supprimé seulement si : plus de 30 jours, ET hors des 14 plus récentes,
           # ET pas la première sauvegarde de son mois (gardée sans limite de durée ;
           # la première disponible, pas forcément celle du 1er, si ce jour-là a échoué).
-          OLD=$(jq -c --arg cutoff "backup_${CUTOFF}.sql.gz" '
-            [.[].name | select(test("^backup_[0-9]{4}-[0-9]{2}-[0-9]{2}\\.sql\\.gz$"))] | sort
+          OLD=$(jq -c --arg cutoff "backup_${CUTOFF}" '
+            [.[].name | select(test("^backup_[0-9]{4}-[0-9]{2}-[0-9]{2}\\.(sql|tar)\\.gz$"))] | sort
             | (group_by(.[0:14]) | map(.[0])) as $mensuelles
             | .[:-14] - $mensuelles
             | map(select(. < $cutoff))' <<< "$LIST")
