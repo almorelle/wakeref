@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
 import { externalUrl } from '../lib/url'
+import { PARK_COLS } from '../lib/parks'
 import { slugify, sortCompetitions, todayISO } from '../lib/competitionDates'
 import { tourLogoPath, tourPath, FFSNW_URL, FFSNW_LOGO, FEDERAL_PATH } from '../lib/competitionAssets'
 import SEO from '../components/SEO'
@@ -18,7 +19,7 @@ import styles from './TourCompetitions.module.css'
 
 // Mêmes colonnes que l'agenda : c'est le même ruban qui les rend. `tour_url`
 // s'ajoute, pour le lien sortant de l'en-tête d'un circuit.
-const COLS = 'id, name, date_start, date_end, date_precision, wakepark, affiliation, tour_name, tour_url, cancelled, logo_path'
+const COLS = 'id, name, date_start, date_end, date_precision, affiliation, tour_name, tour_url, cancelled, logo_path, ' + PARK_COLS
 
 // Les critères sont des constantes de module : passés à l'effet, ils en sont
 // une dépendance, et une fonction recréée à chaque rendu relancerait la requête.

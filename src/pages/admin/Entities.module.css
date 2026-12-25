@@ -1,4 +1,4 @@
-/* Coachs dans l'admin : liste, fiche et sélecteur du formulaire de camp. */
+/* Coachs et parks dans l'admin : listes, fiches et sélecteurs des formulaires. */
 .identity { display: flex; align-items: center; gap: 13px; min-width: 0; }
 .portrait { width: 140px; }
 
@@ -35,3 +35,20 @@
   border: 1px dashed var(--c-rule);
 }
 .createActions { display: flex; gap: 10px; }
+
+/* Le logo d'un park est tenu dans son cadre, jamais recadré. */
+.logoBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  font-family: var(--font-title);
+  text-transform: uppercase;
+  color: var(--c-faint);
+}
+.logoBox.optionPhoto { width: 32px; }
+.logoImg { max-width: 100%; max-height: 100%; object-fit: contain; }
+.logoEmpty { border: 1px dotted var(--c-rule); }
+.logoPreview { max-width: 160px; max-height: 120px; object-fit: contain; align-self: flex-start; }

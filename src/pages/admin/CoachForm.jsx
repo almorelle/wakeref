@@ -7,7 +7,7 @@ import { coachErreur, coachRefus } from '../../lib/coaches'
 import Icon from '../../components/Icon'
 import CoachAvatar from '../../components/CoachAvatar'
 import styles from './CompetitionForm.module.css'
-import coachStyles from './Coaches.module.css'
+import coachStyles from './Entities.module.css'
 
 export default function CoachForm() {
   const { id } = useParams()

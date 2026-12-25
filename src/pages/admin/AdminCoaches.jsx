@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import Icon from '../../components/Icon'
 import CoachAvatar from '../../components/CoachAvatar'
 import styles from './AdminCompetitions.module.css'
-import coachStyles from './Coaches.module.css'
+import coachStyles from './Entities.module.css'
 
 export default function AdminCoaches() {
   const [rows, setRows] = useState([])

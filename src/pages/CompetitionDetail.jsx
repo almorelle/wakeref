@@ -6,6 +6,7 @@ import { useLanguage } from '../contexts/language-context'
 import {
   competitionState, competitionPath, formatCompetitionDate, idFromParam, dateSegments,
 } from '../lib/competitionDates'
+import { PARK_COLS } from '../lib/parks'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
 import NotFound from './NotFound'
@@ -17,9 +18,9 @@ import styles from './CompetitionDetail.module.css'
 
 // Colonnes explicites plutôt que `*` : la fiche est publique, et toute colonne
 // ajoutée plus tard au lot A partirait sinon dans le navigateur sans décision.
-const COLS = `id, name, date_start, date_end, date_precision, wakepark, affiliation,
+const COLS = `id, name, date_start, date_end, date_precision, affiliation,
   tour_name, tour_url, cancelled, info_url, entry_url, live_video_url,
-  live_scoring_url, organiser_instagram_url, wakepark_url, poster_path`
+  live_scoring_url, organiser_instagram_url, poster_path, ${PARK_COLS}`
 
 // Les liens sont en deux groupes : ce qui se fait MAINTENANT (suivre, s'inscrire)
 // et le reste. Six lignes identiques ne se hiérarchisaient pas ; là, ce qui est

@@ -4,6 +4,7 @@
 // `competitionDates.js` : la logique est la même, seul le contenu diffère. Ce
 // module ne porte que ce qui est propre aux camps.
 import { slugify } from './competitionDates.js'
+import { PARK_COLS } from './parks.js'
 
 export const CAMPS_PATH = '/wake-camps'
 export const CAMPS_PROPOSE_PATH = '/wake-camps/proposer'
@@ -18,10 +19,10 @@ export const campPath = (camp) => {
 // Colonnes explicites, jamais `*` côté public : une colonne ajoutée à la table
 // ne doit pas atteindre le navigateur sans décision.
 export const CAMP_LIST_COLS =
-  'id, name, date_start, date_end, date_precision, wakepark, cancelled, logo_path'
+  'id, name, date_start, date_end, date_precision, cancelled, logo_path, ' + PARK_COLS
 
-export const CAMP_DETAIL_COLS = `id, name, date_start, date_end, date_precision, wakepark,
-  cancelled, info_url, entry_url, organiser_instagram_url, wakepark_url, poster_path,
+export const CAMP_DETAIL_COLS = `id, name, date_start, date_end, date_precision,
+  cancelled, info_url, entry_url, organiser_instagram_url, poster_path, ${PARK_COLS},
   camp_coaches(sort_order, coaches(id, name, instagram_url, photo_path))`
 
 // L'année de rattachement d'un camp : celle de la FIN, comme dans le fil (où

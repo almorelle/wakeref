@@ -6,6 +6,7 @@ import { MAX_IMAGE_MB, refusSiTropLourd } from '../../lib/uploadLimits'
 import { coachesOf } from '../../lib/coaches'
 import Icon from '../../components/Icon'
 import CoachPicker from './CoachPicker'
+import ParkPicker from './ParkPicker'
 import styles from './CompetitionForm.module.css'
 
 // Duplique CompetitionForm sans vidéos, circuit, affiliation ni live : un camp
@@ -14,13 +15,12 @@ const LINKS = [
   { key: 'info_url',                label: 'Page d’infos',             ph: 'https://…' },
   { key: 'entry_url',               label: 'Inscription',              ph: 'https://…' },
   { key: 'organiser_instagram_url', label: 'Instagram de l’orga',      ph: 'https://instagram.com/…' },
-  { key: 'wakepark_url',            label: 'Site / Insta du wakepark', ph: 'https://…' },
 ]
 
 const EMPTY = {
-  name: '', date_start: '', date_end: '', date_precision: 'day', wakepark: '',
+  name: '', date_start: '', date_end: '', date_precision: 'day',
   cancelled: false, info_url: '', entry_url: '', organiser_instagram_url: '',
-  wakepark_url: '', published: true,
+  published: true,
 }
 
 // L'année seule se stocke au 31 décembre (cf. CompetitionForm, migration 0017).
@@ -50,6 +50,9 @@ export default function CampForm() {
   // Fiches coach du camp, dans l'ordre d'affichage (`camp_coaches`, 0035).
   const [coaches, setCoaches] = useState([])
   const [coachPending, setCoachPending] = useState(false)
+  // Fiche du park (table `parks`, 0038), ou null.
+  const [park, setPark] = useState(null)
+  const [parkPending, setParkPending] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
 
   const set = (key) => (e) => {
@@ -62,7 +65,7 @@ export default function CampForm() {
     let cancelled = false
     ;(async () => {
       const { data, error } = await supabase.from('camps')
-        .select('*, camp_coaches(sort_order, coaches(id, name, instagram_url, photo_path))').eq('id', id).single()
+        .select('*, park:parks(id, name, url, logo_path), camp_coaches(sort_order, coaches(id, name, instagram_url, photo_path))').eq('id', id).single()
       if (cancelled) return
       // Pas de formulaire vide et éditable sur une fiche illisible : l'enregistrer
       // écraserait la ligne réelle avec des valeurs par défaut.
@@ -72,6 +75,7 @@ export default function CampForm() {
       setImages(loaded)
       setStored(loaded)
       setYear(yearOf(data.date_start))
+      setPark(data.park)
       setCoaches(coachesOf(data))
       setLoading(false)
     })()
@@ -86,6 +90,7 @@ export default function CampForm() {
     if (isYearPrec && !isValidYear(year)) { toast('Année invalide (2000–2100)', 'error'); return }
     if (!isYearPrec && !form.date_start)  { toast('Une date de début est requise', 'error'); return }
     if (coachPending) { toast('Un coach est en cours de saisie : ajoute-le ou efface-le.', 'error'); return }
+    if (parkPending) { toast('Un park est en cours de saisie : ajoute-le ou efface-le.', 'error'); return }
     setSaving(true)
 
     // Les deux images sont pesées AVANT le premier dépôt.
@@ -122,6 +127,7 @@ export default function CampForm() {
       date_start: isYearPrec ? decLast(year) : form.date_start,
       date_end: isYearPrec ? null : (form.date_end || null),
       ...paths,
+      park_id: park?.id ?? null,
     }
 
     const { data: saved, error } = isEdit
@@ -228,11 +234,7 @@ export default function CampForm() {
         )}
 
         <p className={styles.groupTitle}>Où</p>
-        <div className="field">
-          <label htmlFor="c-wakepark">Wakepark</label>
-          <input id="c-wakepark" className="input" maxLength={160} value={form.wakepark || ''} onChange={set('wakepark')}
-            placeholder="ex. Wake Park de Sévrier" />
-        </div>
+        <ParkPicker value={park} onChange={setPark} onPending={setParkPending} toast={toast} />
 
         <p className={styles.groupTitle}>Liens</p>
         <div className={styles.links}>
@@ -252,7 +254,7 @@ export default function CampForm() {
         <div className={styles.row}>
           {[
             { key: 'poster_path', label: 'Affiche', hint: 'Affichée sur la fiche publique, dans son format d’origine.' },
-            { key: 'logo_path',   label: 'Logo',    hint: 'Repère visuel dans le fil. Tenu dans un cadre sans être recadré ni déformé.' },
+            { key: 'logo_path',   label: 'Logo',    hint: 'Repère visuel dans le fil. Vide : celui du park est utilisé.' },
           ].map(img => (
             <div className="field" key={img.key}>
               <label htmlFor={`c-${img.key}`}>{img.label}</label>

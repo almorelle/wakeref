@@ -5,6 +5,7 @@ import { externalUrl } from '../../lib/url'
 import { MAX_IMAGE_MB, refusSiTropLourd } from '../../lib/uploadLimits'
 import Icon from '../../components/Icon'
 import VideoThumbField from './VideoThumbField'
+import ParkPicker from './ParkPicker'
 import styles from './CompetitionForm.module.css'
 
 // Une fiche n'est qu'un carrefour de liens : rien n'est obligatoire hormis le
@@ -16,14 +17,13 @@ const LINKS = [
   { key: 'live_video_url',          label: 'Live vidéo',              ph: 'https://youtube.com/…' },
   { key: 'live_scoring_url',        label: 'Live scoring',            ph: 'https://…' },
   { key: 'organiser_instagram_url', label: 'Instagram de l’orga',     ph: 'https://instagram.com/…' },
-  { key: 'wakepark_url',            label: 'Site / Insta du wakepark', ph: 'https://…' },
 ]
 
 const EMPTY = {
-  name: '', date_start: '', date_end: '', date_precision: 'day', wakepark: '',
+  name: '', date_start: '', date_end: '', date_precision: 'day',
   affiliation: 'independent', tour_name: '', tour_url: '', cancelled: false,
   info_url: '', entry_url: '', live_video_url: '', live_scoring_url: '',
-  organiser_instagram_url: '', wakepark_url: '', published: true,
+  organiser_instagram_url: '', published: true,
 }
 
 // L'année seule est stockée sur le 31 décembre : artefact de stockage, jamais
@@ -61,6 +61,9 @@ export default function CompetitionForm() {
   // L'année vit dans son propre état : la faire transiter par `date_start` à
   // chaque frappe la repassait par padStart(4,'0'), et taper « 2 » affichait « 0002 ».
   const [year, setYear] = useState('')
+  // Fiche du park (table `parks`, 0038), ou null.
+  const [park, setPark] = useState(null)
+  const [parkPending, setParkPending] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [videos, setVideos]   = useState([])
 
@@ -73,7 +76,8 @@ export default function CompetitionForm() {
     if (!isEdit) return
     let cancelled = false
     ;(async () => {
-      const { data, error } = await supabase.from('competitions').select('*').eq('id', id).single()
+      const { data, error } = await supabase.from('competitions')
+        .select('*, park:parks(id, name, url, logo_path)').eq('id', id).single()
       if (cancelled) return
       // On ne laisse pas un formulaire vide et éditable sur une fiche illisible :
       // l'enregistrer écraserait la ligne réelle avec des valeurs par défaut.
@@ -83,6 +87,7 @@ export default function CompetitionForm() {
       setImages(loaded)
       setStored(loaded)
       setYear(yearOf(data.date_start))
+      setPark(data.park)
       const { data: vids, error: vErr } = await supabase.from('competition_videos')
         .select('id, url, title, sort_order').eq('competition_id', id).order('sort_order')
       if (cancelled) return
@@ -113,6 +118,7 @@ export default function CompetitionForm() {
     // lignes existantes ont été supprimées : on filtre ici, avant d'y toucher.
     const bad = videos.find(v => v.url.trim() && (v.url.trim().length > 500 || !/^https?:\/\//i.test(v.url.trim())))
     if (bad) { toast('Lien vidéo invalide (http(s) attendu, 500 caractères max).', 'error'); return }
+    if (parkPending) { toast('Un park est en cours de saisie : ajoute-le ou efface-le.', 'error'); return }
     setSaving(true)
 
     // Les deux images sont pesées AVANT le premier dépôt : sinon une affiche
@@ -155,6 +161,7 @@ export default function CompetitionForm() {
       date_start: isYearPrec ? decLast(year) : form.date_start,
       date_end: isYearPrec ? null : (form.date_end || null),
       ...paths,
+      park_id: park?.id ?? null,
     }
 
     const { data: saved, error } = isEdit
@@ -265,12 +272,8 @@ export default function CompetitionForm() {
         )}
 
         <p className={styles.groupTitle}>Où et quoi</p>
+        <ParkPicker value={park} onChange={setPark} onPending={setParkPending} toast={toast} />
         <div className={styles.row}>
-          <div className="field">
-            <label htmlFor="c-wakepark">Wakepark</label>
-            <input id="c-wakepark" className="input" maxLength={160} value={form.wakepark || ''} onChange={set('wakepark')}
-              placeholder="ex. Wake Park de Sévrier" />
-          </div>
           <div className="field">
             <label htmlFor="c-affiliation">Affiliation</label>
             <select id="c-affiliation" className="input" value={form.affiliation} onChange={set('affiliation')}>
@@ -336,7 +339,7 @@ export default function CompetitionForm() {
         <div className={styles.row}>
           {[
             { key: 'poster_path', label: 'Affiche', hint: 'Affichée sur la fiche publique, dans son format d’origine.' },
-            { key: 'logo_path',   label: 'Logo',    hint: 'Repère visuel dans le fil. Tenu dans un cadre sans être recadré ni déformé.' },
+            { key: 'logo_path',   label: 'Logo',    hint: 'Repère visuel dans le fil. Vide : celui du park est utilisé.' },
           ].map(img => (
             <div className="field" key={img.key}>
               <label htmlFor={`c-${img.key}`}>{img.label}</label>

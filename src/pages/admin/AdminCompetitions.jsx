@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatCompetitionDate } from '../../lib/competitionDates'
+import { PARK_COLS } from '../../lib/parks'
 import Icon from '../../components/Icon'
 import styles from './AdminCompetitions.module.css'
 
@@ -22,7 +23,7 @@ export default function AdminCompetitions() {
     ;(async () => {
       const { data, error } = await supabase
         .from('competitions')
-        .select('id, name, date_start, date_end, date_precision, wakepark, affiliation, cancelled, published, logo_path, poster_path')
+        .select('id, name, date_start, date_end, date_precision, affiliation, cancelled, published, logo_path, poster_path, ' + PARK_COLS)
         .order('date_start', { ascending: false })
         .order('id', { ascending: false })
       if (cancelled) return

@@ -55,6 +55,8 @@ const CompetitionForm = lazy(() => import('./pages/admin/CompetitionForm'))
 const AdminCamps = lazy(() => import('./pages/admin/AdminCamps'))
 const AdminCoaches = lazy(() => import('./pages/admin/AdminCoaches'))
 const CoachForm = lazy(() => import('./pages/admin/CoachForm'))
+const AdminParks = lazy(() => import('./pages/admin/AdminParks'))
+const ParkForm = lazy(() => import('./pages/admin/ParkForm'))
 const CampForm = lazy(() => import('./pages/admin/CampForm'))
 const AdminParcours = lazy(() => import('./pages/admin/AdminParcours'))
 const ParcoursSetup = lazy(() => import('./pages/admin/ParcoursSetup'))
@@ -128,6 +130,9 @@ export default function App() {
             <Route path="coachs" element={<AdminCoaches />} />
             <Route path="coachs/new" element={<CoachForm />} />
             <Route path="coachs/:id/edit" element={<CoachForm />} />
+            <Route path="parks" element={<AdminParks />} />
+            <Route path="parks/new" element={<ParkForm />} />
+            <Route path="parks/:id/edit" element={<ParkForm />} />
             <Route path="vues" element={<AdminViews />} />
             <Route path="special" element={<AdminSpecial />} />
           </Route>

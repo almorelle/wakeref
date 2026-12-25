@@ -201,11 +201,12 @@ export default function CompetitionRibbon({
             ].filter(Boolean).join(' ')}
           >
             <span className={styles.row}>
-            {/* `RemoteLogo` retombe sur les initiales quand le fichier a disparu du
+            {/* Sans logo propre à l'événement, celui du park.
+                `RemoteLogo` retombe sur les initiales quand le fichier a disparu du
                 bucket : un `<img>` brut laissait une case vide, et la ligne perdait
                 son seul repère visuel. */}
             <RemoteLogo
-              path={c.logo_path}
+              path={c.logo_path || c.park_logo_path}
               className={styles.node}
               imgClassName={styles.logo}
               emptyClassName={styles.nodeEmpty}

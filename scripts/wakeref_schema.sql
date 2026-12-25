@@ -136,12 +136,23 @@ CREATE TABLE public.judge_runs (
                                    updated_at timestamp with time zone NOT NULL DEFAULT now(),
                                    CONSTRAINT judge_runs_pkey PRIMARY KEY (id)
 );
+CREATE TABLE public.parks (
+                                     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+                                     name text NOT NULL CHECK (char_length(btrim(name)) >= 1 AND char_length(btrim(name)) <= 160),
+                                     url text CHECK (char_length(url) <= 500 AND url ~* '^https?://'::text),
+                                     logo_path text CHECK (char_length(logo_path) <= 500),
+                                     created_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     updated_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     CONSTRAINT parks_pkey PRIMARY KEY (id)
+);
 CREATE TABLE public.competitions (
                                      id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
                                      name text NOT NULL CHECK (char_length(name) >= 1 AND char_length(name) <= 160),
                                      date_start date NOT NULL,
                                      date_end date,
                                      date_precision text NOT NULL DEFAULT 'day'::text CHECK (date_precision = ANY (ARRAY['day'::text, 'year'::text])),
+                                     park_id bigint REFERENCES public.parks(id) ON DELETE RESTRICT,
+                                     -- `wakepark` et `wakepark_url` : remplacées par park_id (0038), supprimées par la 0039.
                                      wakepark text CHECK (char_length(wakepark) <= 160),
                                      affiliation text NOT NULL DEFAULT 'independent'::text CHECK (affiliation = ANY (ARRAY['federal'::text, 'independent'::text])),
                                      tour_name text CHECK (char_length(tour_name) <= 160),
@@ -188,6 +199,8 @@ CREATE TABLE public.camps (
                                      date_start date NOT NULL,
                                      date_end date,
                                      date_precision text NOT NULL DEFAULT 'day'::text CHECK (date_precision = ANY (ARRAY['day'::text, 'year'::text])),
+                                     park_id bigint REFERENCES public.parks(id) ON DELETE RESTRICT,
+                                     -- `wakepark` et `wakepark_url` : remplacées par park_id (0038), supprimées par la 0039.
                                      wakepark text CHECK (char_length(wakepark) <= 160),
                                      cancelled boolean NOT NULL DEFAULT false,
                                      info_url text CHECK (char_length(info_url) <= 500),
