@@ -205,7 +205,7 @@ export NUM="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumb
 gcloud services enable storage.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project="$PROJECT_ID"
 ```
 
-**2. Bucket** privé, en Belgique, versionné. Ne pas réutiliser un bucket existant : les règles d'effacement s'appliqueraient à son contenu.
+**2. Bucket** privé, à Paris, versionné. Ne pas réutiliser un bucket existant : les règles d'effacement s'appliqueraient à son contenu.
 
 ```bash
 cat > /tmp/wakeref-lifecycle.json <<'JSON'
@@ -214,7 +214,7 @@ cat > /tmp/wakeref-lifecycle.json <<'JSON'
   {"action": {"type": "Delete"}, "condition": {"age": 365, "isLive": true, "matchesPrefix": ["backups/"]}}
 ]}
 JSON
-gcloud storage buckets create "gs://$BUCKET" --project="$PROJECT_ID" --location=europe-west1 \
+gcloud storage buckets create "gs://$BUCKET" --project="$PROJECT_ID" --location=europe-west9 \
   --default-storage-class=STANDARD --uniform-bucket-level-access --public-access-prevention
 gcloud storage buckets update "gs://$BUCKET" --versioning
 gcloud storage buckets update "gs://$BUCKET" --lifecycle-file=/tmp/wakeref-lifecycle.json
