@@ -44,15 +44,16 @@ export function splitCamps(camps, now = new Date()) {
   }
 }
 
-// Le prochain camp qui aura vraiment lieu (annulés exclus), ou null.
-export const nextCamp = (camps, now) => splitCamps(camps, now).ahead.find(c => !c.cancelled) || null
-
 // Ordre du trombinoscope : la date du prochain camp, jamais un nombre de camps
-// ni de vues (on inclut, on ne classe pas). Sans camp annoncé : à la suite, par
+// ni de vues (on inclut, on ne classe pas). `total` : camps passés, en cours et à
+// venir, annulés exclus — affiché, jamais trié. `next` : le prochain. Sans camp annoncé : à la suite, par
 // ordre alphabétique.
 export function sortCoaches(coaches, now = new Date()) {
   return coaches
-    .map(c => ({ ...c, next: nextCamp(c.camps, now) }))
+    .map(c => {
+      const held = c.camps.filter(k => !k.cancelled)
+      return { ...c, total: held.length, next: splitCamps(held, now).ahead[0] || null }
+    })
     .sort((a, b) => {
       if (!!a.next !== !!b.next) return a.next ? -1 : 1
       return (a.next ? start(a.next).localeCompare(start(b.next)) : 0) || a.name.localeCompare(b.name, 'fr')

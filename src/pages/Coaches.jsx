@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
-import { useLanguage } from '../contexts/language-context'
-import { competitionState, formatCompetitionDate } from '../lib/competitionDates'
 import { CAMP_LIST_COLS } from '../lib/camps'
 import { COACHES_PATH, coachPath, coachesFromCamps, coachesOf, sortCoaches, splitCamps } from '../lib/coaches'
 import SEO from '../components/SEO'
@@ -18,7 +16,6 @@ import styles from './Coaches.module.css'
 // serait répété sous chaque nom.
 export default function Coaches() {
   const tr = useT()
-  const { lang } = useLanguage()
   const [camps, setCamps] = useState([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -67,16 +64,9 @@ export default function Coaches() {
                 <Link to={coachPath(c)} className={styles.card}>
                   <CoachAvatar coach={c} className={styles.photo} />
                   <span className={styles.name}>{c.name}</span>
-                  {c.next ? (
-                    <span className={styles.next}>
-                      <span className={styles.when}>
-                        {competitionState(c.next) === 'live' ? tr.camps.live : formatCompetitionDate(c.next, lang)}
-                      </span>
-                      <span>{c.next.wakepark || c.next.name}</span>
-                    </span>
-                  ) : (
-                    <span className={styles.idle}>{tr.camps.noNextCamp}</span>
-                  )}
+                  <span className={styles.count}>
+                    {(c.total > 1 ? tr.camps.countMany : tr.camps.countOne).replace('{n}', c.total)}
+                  </span>
                 </Link>
               </li>
             ))}

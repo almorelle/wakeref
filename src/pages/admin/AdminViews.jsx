@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { SportBadge } from '../../components/Badges'
 import { competitionPath, formatCompetitionDate } from '../../lib/competitionDates'
 import { campPath } from '../../lib/camps'
+import { coachPath } from '../../lib/coaches'
 import styles from './AdminViews.module.css'
 
 /* Lecture des trois compteurs maison : `figure_views` (figure, jour), alimenté
@@ -203,11 +204,12 @@ export default function AdminViews() {
       supabase.rpc('page_view_span'),
       supabase.rpc('competition_view_stats'),
       supabase.rpc('camp_view_stats'),
-    ]).then(([totaux, mois, top30, top365, jamais, pages, span, comps, camps]) => {
+      supabase.rpc('coach_view_stats'),
+    ]).then(([totaux, mois, top30, top365, jamais, pages, span, comps, camps, coachs]) => {
       if (annule) return
-      // `camps` est volontairement hors de ce contrôle : sa migration (0028) est
-      // la plus récente, et son absence ne doit pas masquer tout l'écran — la
-      // section Camps le dit pour elle seule.
+      // `camps` (0028) et `coachs` (0037) sont volontairement hors de ce
+      // contrôle : une migration absente ne doit pas masquer tout l'écran, leur
+      // section le dit pour elle seule.
       const ko = [totaux, mois, top30, top365, jamais, pages, span, comps].find(r => r.error)
       if (ko) {
         // Deux échecs ont une cause connue et une réponse précise, qui valent
@@ -233,6 +235,10 @@ export default function AdminViews() {
         campsErreur: camps.error
           ? (camps.error.code === 'PGRST202' || camps.error.code === '42501' ? 'migration' : camps.error.message)
           : null,
+        coachs: coachs.error ? null : (coachs.data || []),
+        coachsErreur: coachs.error
+          ? (coachs.error.code === 'PGRST202' || coachs.error.code === '42501' ? 'migration' : coachs.error.message)
+          : null,
       })
       setLoading(false)
     })
@@ -254,7 +260,7 @@ export default function AdminViews() {
     )
   }
 
-  const { totaux, mois, top30, top365, jamais, pages, span, comps, camps, campsErreur } = data
+  const { totaux, mois, top30, top365, jamais, pages, span, comps, camps, campsErreur, coachs, coachsErreur } = data
   const debut = totaux?.first_day ? dateLocale(totaux.first_day) : null
   const debutPages = span?.first_day ? dateLocale(span.first_day) : null
 
@@ -287,6 +293,15 @@ export default function AdminViews() {
     ),
   }))
   const campsJamais = campItems.filter(c => Number(c.views_total) === 0)
+
+  const coachItems = (coachs || []).map(c => ({
+    key: c.coach_id,
+    nom: c.name,
+    to: coachPath({ id: c.coach_id, name: c.name }),
+    views_30d: c.views_30d,
+    views_total: c.views_total,
+  }))
+  const coachsJamais = coachItems.filter(c => Number(c.views_total) === 0)
 
   // Un motif paramétré (`/composition/:id`) ne mène nulle part : pas de lien.
   const pageItems = pages.map(p => ({
@@ -324,7 +339,7 @@ export default function AdminViews() {
           {debutPages ? `le ${dateCourte.format(debutPages)}` : 'à la mise en service'} —
           il ne remonte donc pas aussi loin. Ce sont des routes, pas des adresses :
           les runs partagés ou les pages de circuit comptent sur une seule ligne.
-          Les fiches de tricks, de compétitions et de camps n’y figurent pas, elles ont leur
+          Les fiches de tricks, de compétitions, de camps et de coachs n’y figurent pas, elles ont leur
           propre mesure plus bas.
         </p>
       </section>
@@ -491,6 +506,44 @@ export default function AdminViews() {
                 Wake camps jamais ouverts <span className={styles.compteur}>{campsJamais.length}</span>
               </p>
               <JamaisVues items={campsJamais} />
+            </section>
+          )}
+        </>
+      )}
+
+      <section className={styles.section}>
+        <h2 className={styles.groupe}>Coachs</h2>
+        <p className={styles.note}>
+          Ouvertures de chaque fiche coach, comptées par id. Visible ici
+          seulement : l’ordre du trombinoscope public ne dépend pas des vues.
+        </p>
+      </section>
+      {coachsErreur ? (
+        <p className={styles.erreur}>
+          {coachsErreur === 'migration'
+            ? 'Le compteur des coachs n’est pas encore en base. Exécute scripts/migrations/0037-coach-views.sql dans l’éditeur SQL Supabase, puis recharge.'
+            : `Lecture impossible : ${coachsErreur}`}
+        </p>
+      ) : coachItems.length === 0 ? (
+        <Vide>Aucun coach public.</Vide>
+      ) : (
+        <>
+          <div className={styles.duo}>
+            <section className={styles.section}>
+              <p className="section-title">Top 30 jours</p>
+              <ListeTop items={classer(coachItems, 'views_30d')} />
+            </section>
+            <section className={styles.section}>
+              <p className="section-title">Depuis le début</p>
+              <ListeTop items={classer(coachItems, 'views_total')} />
+            </section>
+          </div>
+          {coachsJamais.length > 0 && (
+            <section className={styles.section}>
+              <p className="section-title">
+                Fiches coach jamais ouvertes <span className={styles.compteur}>{coachsJamais.length}</span>
+              </p>
+              <JamaisVues items={coachsJamais} />
             </section>
           )}
         </>

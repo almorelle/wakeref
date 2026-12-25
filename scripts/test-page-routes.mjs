@@ -34,7 +34,7 @@ const cas = [
   ['/wake-camps',                       '/wake-camps'],
   ['/wake-camps/proposer',              '/wake-camps/proposer'],
   ['/wake-camps/coachs',                '/wake-camps/coachs'],
-  ['/wake-camps/coachs/3-clement-nadal', '/wake-camps/coachs/:idSlug'],
+  ['/wake-camps/coachs/3-clement-nadal', null],
   ['/wake-camps/saison/2027',           null],
   ['/wake-camps/12-camp-sevrier',       null],
   // Anciennes adresses (avant le renommage du 2026-12-21) : 404, rien à compter.

@@ -26,9 +26,7 @@
   overflow-wrap: anywhere;
 }
 .card:hover .name { color: var(--c-accent-ink); }
-.next { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--c-muted); }
-.when { font-weight: 700; color: var(--c-text); }
-.idle { font-size: 13px; color: var(--c-muted); }
+.count { font-size: 13px; color: var(--c-muted); }
 
 .orphans { margin-top: 3rem; padding-top: 1.75rem; border-top: 1px dotted var(--c-rule); }
 .h2 {

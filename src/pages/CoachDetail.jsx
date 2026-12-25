@@ -5,6 +5,7 @@ import { useT } from '../i18n/useT'
 import { idFromParam } from '../lib/competitionDates'
 import { CAMP_LIST_COLS } from '../lib/camps'
 import { COACHES_PATH, coachPath, splitCamps } from '../lib/coaches'
+import { useTrackCoachView } from '../hooks/useTrackCoachView'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
 import CoachAvatar from '../components/CoachAvatar'
@@ -40,6 +41,9 @@ function CoachDetail({ id }) {
     })()
     return () => { cancelled = true }
   }, [id])
+
+  // Compté une fois la fiche trouvée. Avant les retours anticipés : règle des hooks.
+  useTrackCoachView(coach?.id ?? null)
 
   if (loading) return <span className="spinner" role="status" aria-label={tr.camps.loading} />
   if (failed) return <p className={pageStyles.loadError}>{tr.camps.loadError}</p>

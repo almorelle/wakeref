@@ -199,9 +199,6 @@ CREATE TABLE public.camps (
                                      published boolean NOT NULL DEFAULT true,
                                      created_at timestamp with time zone NOT NULL DEFAULT now(),
                                      updated_at timestamp with time zone NOT NULL DEFAULT now(),
-                                     -- Ancienne colonne, remplacée par camp_coaches (0035), supprimée par la 0036.
-                                     coaches jsonb NOT NULL DEFAULT '[]'::jsonb,
-                                     CONSTRAINT camps_coaches_valid CHECK (camp_coaches_valid(coaches)),
                                      CONSTRAINT camps_pkey PRIMARY KEY (id),
                                      CONSTRAINT camps_dates_ordered CHECK (date_end IS NULL OR date_end >= date_start),
                                      CONSTRAINT camps_year_is_dec31 CHECK (date_precision <> 'year'::text OR (EXTRACT(month FROM date_start) = 12 AND EXTRACT(day FROM date_start) = 31 AND date_end IS NULL)),
@@ -223,6 +220,13 @@ CREATE TABLE public.camp_coaches (
                                      CONSTRAINT camp_coaches_pkey PRIMARY KEY (camp_id, coach_id),
                                      CONSTRAINT camp_coaches_camp_id_fkey FOREIGN KEY (camp_id) REFERENCES public.camps(id) ON DELETE CASCADE,
                                      CONSTRAINT camp_coaches_coach_id_fkey FOREIGN KEY (coach_id) REFERENCES public.coaches(id) ON DELETE RESTRICT
+);
+CREATE TABLE public.coach_views (
+                                     coach_id bigint NOT NULL,
+                                     day date NOT NULL DEFAULT CURRENT_DATE,
+                                     views integer NOT NULL DEFAULT 0,
+                                     CONSTRAINT coach_views_pkey PRIMARY KEY (coach_id, day),
+                                     CONSTRAINT coach_views_coach_id_fkey FOREIGN KEY (coach_id) REFERENCES public.coaches(id) ON DELETE CASCADE
 );
 CREATE TABLE public.camp_submissions (
                                      id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
