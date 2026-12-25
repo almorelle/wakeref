@@ -152,8 +152,6 @@ CREATE TABLE public.competitions (
                                      date_end date,
                                      date_precision text NOT NULL DEFAULT 'day'::text CHECK (date_precision = ANY (ARRAY['day'::text, 'year'::text])),
                                      park_id bigint REFERENCES public.parks(id) ON DELETE RESTRICT,
-                                     -- `wakepark` et `wakepark_url` : remplacées par park_id (0038), supprimées par la 0039.
-                                     wakepark text CHECK (char_length(wakepark) <= 160),
                                      affiliation text NOT NULL DEFAULT 'independent'::text CHECK (affiliation = ANY (ARRAY['federal'::text, 'independent'::text])),
                                      tour_name text CHECK (char_length(tour_name) <= 160),
                                      tour_url text CHECK (char_length(tour_url) <= 500),
@@ -163,7 +161,6 @@ CREATE TABLE public.competitions (
                                      live_video_url text CHECK (char_length(live_video_url) <= 500),
                                      live_scoring_url text CHECK (char_length(live_scoring_url) <= 500),
                                      organiser_instagram_url text CHECK (char_length(organiser_instagram_url) <= 500),
-                                     wakepark_url text CHECK (char_length(wakepark_url) <= 500),
                                      poster_path text CHECK (char_length(poster_path) <= 500),
                                      logo_path text CHECK (char_length(logo_path) <= 500),
                                      published boolean NOT NULL DEFAULT true,
@@ -172,7 +169,7 @@ CREATE TABLE public.competitions (
                                      CONSTRAINT competitions_pkey PRIMARY KEY (id),
                                      CONSTRAINT competitions_dates_ordered CHECK (date_end IS NULL OR date_end >= date_start),
                                      CONSTRAINT competitions_year_is_dec31 CHECK (date_precision <> 'year' OR (EXTRACT(month FROM date_start) = 12 AND EXTRACT(day FROM date_start) = 31 AND date_end IS NULL)),
-                                     CONSTRAINT competitions_urls_http CHECK (coalesce(tour_url, 'https://') ~* '^https?://' AND coalesce(info_url, 'https://') ~* '^https?://' AND coalesce(entry_url, 'https://') ~* '^https?://' AND coalesce(live_video_url, 'https://') ~* '^https?://' AND coalesce(live_scoring_url, 'https://') ~* '^https?://' AND coalesce(organiser_instagram_url, 'https://') ~* '^https?://' AND coalesce(wakepark_url, 'https://') ~* '^https?://')
+                                     CONSTRAINT competitions_urls_http CHECK (coalesce(tour_url, 'https://') ~* '^https?://' AND coalesce(info_url, 'https://') ~* '^https?://' AND coalesce(entry_url, 'https://') ~* '^https?://' AND coalesce(live_video_url, 'https://') ~* '^https?://' AND coalesce(live_scoring_url, 'https://') ~* '^https?://' AND coalesce(organiser_instagram_url, 'https://') ~* '^https?://')
 );
 CREATE TABLE public.competition_videos (
                                      id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
@@ -200,13 +197,10 @@ CREATE TABLE public.camps (
                                      date_end date,
                                      date_precision text NOT NULL DEFAULT 'day'::text CHECK (date_precision = ANY (ARRAY['day'::text, 'year'::text])),
                                      park_id bigint REFERENCES public.parks(id) ON DELETE RESTRICT,
-                                     -- `wakepark` et `wakepark_url` : remplacées par park_id (0038), supprimées par la 0039.
-                                     wakepark text CHECK (char_length(wakepark) <= 160),
                                      cancelled boolean NOT NULL DEFAULT false,
                                      info_url text CHECK (char_length(info_url) <= 500),
                                      entry_url text CHECK (char_length(entry_url) <= 500),
                                      organiser_instagram_url text CHECK (char_length(organiser_instagram_url) <= 500),
-                                     wakepark_url text CHECK (char_length(wakepark_url) <= 500),
                                      poster_path text CHECK (char_length(poster_path) <= 500),
                                      logo_path text CHECK (char_length(logo_path) <= 500),
                                      published boolean NOT NULL DEFAULT true,
@@ -215,7 +209,7 @@ CREATE TABLE public.camps (
                                      CONSTRAINT camps_pkey PRIMARY KEY (id),
                                      CONSTRAINT camps_dates_ordered CHECK (date_end IS NULL OR date_end >= date_start),
                                      CONSTRAINT camps_year_is_dec31 CHECK (date_precision <> 'year'::text OR (EXTRACT(month FROM date_start) = 12 AND EXTRACT(day FROM date_start) = 31 AND date_end IS NULL)),
-                                     CONSTRAINT camps_urls_http CHECK (coalesce(info_url, 'https://'::text) ~* '^https?://'::text AND coalesce(entry_url, 'https://'::text) ~* '^https?://'::text AND coalesce(organiser_instagram_url, 'https://'::text) ~* '^https?://'::text AND coalesce(wakepark_url, 'https://'::text) ~* '^https?://'::text)
+                                     CONSTRAINT camps_urls_http CHECK (coalesce(info_url, 'https://'::text) ~* '^https?://'::text AND coalesce(entry_url, 'https://'::text) ~* '^https?://'::text AND coalesce(organiser_instagram_url, 'https://'::text) ~* '^https?://'::text)
 );
 CREATE TABLE public.coaches (
                                      id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
