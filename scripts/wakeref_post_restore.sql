@@ -1136,33 +1136,6 @@ create table if not exists public.camps (
 
 create index if not exists camps_date_start_idx on public.camps (date_start desc);
 
--- ── coachs (migration 0031) ── liste JSONB [{name, instagram_url}], validée
--- par une fonction (un CHECK n'admet pas de sous-requête).
-create or replace function public.camp_coaches_valid(c jsonb)
-returns boolean
-language sql
-immutable
-set search_path = ''
-as $$
-  select jsonb_typeof(c) = 'array'
-     and jsonb_array_length(c) <= 30
-     and not exists (
-       select 1 from jsonb_array_elements(c) e
-        where jsonb_typeof(e) <> 'object'
-           or coalesce(char_length(btrim(e->>'name')), 0) = 0
-           or char_length(e->>'name') > 160
-           or (e->>'instagram_url' is not null
-               and (e->>'instagram_url' !~* '^https?://'
-                    or char_length(e->>'instagram_url') > 500))
-     )
-$$;
-
-alter table public.camps
-  add column if not exists coaches jsonb not null default '[]'::jsonb;
-alter table public.camps drop constraint if exists camps_coaches_valid;
-alter table public.camps
-  add constraint camps_coaches_valid check (public.camp_coaches_valid(coaches));
-
 drop trigger if exists camps_updated_at on public.camps;
 create trigger camps_updated_at
   before update on public.camps
@@ -1182,6 +1155,92 @@ create policy "Ecriture admin camps"
 
 grant select on public.camps to anon, authenticated;
 grant insert, update, delete on public.camps to authenticated;
+
+-- ── coachs (migration 0035) ──────────────────────────────────────────────────
+-- Une sauvegarde antérieure à la 0035 porte encore les coachs dans le JSONB
+-- `camps.coaches` : rejouer alors 0035-coaches.sql, qui les reprend.
+create table if not exists public.coaches (
+  id             bigint generated always as identity primary key,
+  name           text        not null check (char_length(btrim(name)) between 1 and 160),
+  instagram_url  text        check (char_length(instagram_url) <= 500 and instagram_url ~* '^https?://'),
+  photo_path     text        check (char_length(photo_path) <= 500),  -- bucket `videos`, préfixe coachs/
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+
+-- Un compte Instagram = un coach. Comparé sans casse, sans paramètres de partage
+-- (`?igsh=…`) ni slash final : c'est sous ces variantes que le doublon arrive.
+-- Le nom, lui, n'est pas unique : deux homonymes peuvent exister.
+create unique index if not exists coaches_instagram_key
+  on public.coaches (rtrim(split_part(lower(instagram_url), '?', 1), '/'));
+
+drop trigger if exists coaches_updated_at on public.coaches;
+create trigger coaches_updated_at
+  before update on public.coaches
+  for each row execute procedure public.set_updated_at();
+
+-- `restrict` côté coach : supprimer une personne ne doit pas la faire
+-- disparaître en silence des camps où elle a encadré.
+create table if not exists public.camp_coaches (
+  camp_id     bigint   not null references public.camps(id)   on delete cascade,
+  coach_id    bigint   not null references public.coaches(id) on delete restrict,
+  sort_order  smallint not null default 0,
+  primary key (camp_id, coach_id)
+);
+create index if not exists camp_coaches_coach_idx on public.camp_coaches (coach_id);
+
+alter table public.coaches      enable row level security;
+alter table public.camp_coaches enable row level security;
+
+drop policy if exists "Lecture publique camp_coaches" on public.camp_coaches;
+drop policy if exists "Ecriture admin camp_coaches"   on public.camp_coaches;
+drop policy if exists "Lecture publique coaches"      on public.coaches;
+drop policy if exists "Ecriture admin coaches"        on public.coaches;
+
+create policy "Lecture publique camp_coaches"
+  on public.camp_coaches for select
+  using (exists (select 1 from public.camps c where c.id = camp_id and c.published));
+create policy "Ecriture admin camp_coaches"
+  on public.camp_coaches for all
+  using ((select auth.role()) = 'authenticated')
+  with check ((select auth.role()) = 'authenticated');
+
+-- Un coach n'est public que par un camp publié : une fiche préparée d'avance,
+-- ou liée à un brouillon, reste invisible.
+create policy "Lecture publique coaches"
+  on public.coaches for select
+  using (exists (
+    select 1 from public.camp_coaches cc
+      join public.camps c on c.id = cc.camp_id
+     where cc.coach_id = coaches.id and c.published
+  ));
+create policy "Ecriture admin coaches"
+  on public.coaches for all
+  using ((select auth.role()) = 'authenticated')
+  with check ((select auth.role()) = 'authenticated');
+
+grant select on public.coaches, public.camp_coaches to anon, authenticated;
+grant insert, update, delete on public.coaches, public.camp_coaches to authenticated;
+
+-- Remplace la liste des coachs d'un camp en UNE transaction : un « supprimer
+-- puis réinsérer » depuis le navigateur pourrait s'arrêter au milieu. L'ordre du
+-- tableau est l'ordre d'affichage. `security invoker` : la RLS s'applique.
+create or replace function public.set_camp_coaches(cid bigint, ids bigint[])
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  delete from public.camp_coaches where camp_id = cid;
+  insert into public.camp_coaches (camp_id, coach_id, sort_order)
+  select cid, u.id, min(u.ord) - 1
+    from unnest(ids) with ordinality as u(id, ord)
+   group by u.id;
+end;
+$$;
+revoke execute on function public.set_camp_coaches(bigint, bigint[]) from public, anon;
+grant  execute on function public.set_camp_coaches(bigint, bigint[]) to authenticated;
 
 -- ── camp_submissions ─────────────────────────────────────────────────────────
 -- Boîte publique « il me manque un camp ». Même forme que competition_submissions
@@ -1322,7 +1381,9 @@ grant execute on function public.camp_view_stats()       to authenticated;
 -- `node scripts/test-page-routes.mjs` échoue si les deux divergent.
 insert into public.page_routes (path, label) values
   ('/wake-camps',          'Agenda des wake camps'),
-  ('/wake-camps/proposer', 'Proposer un wake camp')
+  ('/wake-camps/proposer', 'Proposer un wake camp'),
+  ('/wake-camps/coachs',         'Wake camps par coach'),
+  ('/wake-camps/coachs/:idSlug', 'Fiche coach')
 on conflict (path) do nothing;
 
 -- ── Fonctions trigger hors RPC (migration 0032) ──────────────────────────────

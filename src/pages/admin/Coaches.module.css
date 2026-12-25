@@ -1,0 +1,37 @@
+/* Coachs dans l'admin : liste, fiche et sélecteur du formulaire de camp. */
+.identity { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.portrait { width: 140px; }
+
+.picked { display: flex; flex-direction: column; list-style: none; }
+.picked li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px dotted var(--c-rule);
+}
+.pickedName { flex: 1; min-width: 0; font-size: 15px; }
+
+.options { list-style: none; border: 1px solid var(--c-rule); border-top: 0; max-height: 280px; overflow-y: auto; }
+.options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--c-text);
+}
+.options button:hover, .options button:focus-visible { background: var(--c-surface); color: var(--c-accent-ink); }
+.optionPhoto { width: 32px; }
+
+.create {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px dashed var(--c-rule);
+}
+.createActions { display: flex; gap: 10px; }

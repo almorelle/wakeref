@@ -1,0 +1,31 @@
+/* Épinglée à droite sous la barre de navigation : l'étiquette d'année du ruban
+   occupe le centre (la gauche sur mobile) à la même hauteur. Seule la bascule
+   reçoit les clics, les cartes qui passent dessous restent cliquables. */
+.bar {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: 3;
+  max-width: var(--page-max);
+  width: 100%;
+  margin: 0 auto;
+  padding: .4rem 1.25rem;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.views {
+  display: flex;
+  pointer-events: auto;
+  background: var(--c-bg);
+  border: 1px solid var(--c-text);
+}
+.views a {
+  padding: 8px 13px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+.views a:hover { color: var(--c-accent-ink); }
+.views a.on { background: var(--c-text); color: var(--c-bg); }

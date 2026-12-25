@@ -199,12 +199,30 @@ CREATE TABLE public.camps (
                                      published boolean NOT NULL DEFAULT true,
                                      created_at timestamp with time zone NOT NULL DEFAULT now(),
                                      updated_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     -- Ancienne colonne, remplacée par camp_coaches (0035), supprimée par la 0036.
                                      coaches jsonb NOT NULL DEFAULT '[]'::jsonb,
                                      CONSTRAINT camps_coaches_valid CHECK (camp_coaches_valid(coaches)),
                                      CONSTRAINT camps_pkey PRIMARY KEY (id),
                                      CONSTRAINT camps_dates_ordered CHECK (date_end IS NULL OR date_end >= date_start),
                                      CONSTRAINT camps_year_is_dec31 CHECK (date_precision <> 'year'::text OR (EXTRACT(month FROM date_start) = 12 AND EXTRACT(day FROM date_start) = 31 AND date_end IS NULL)),
                                      CONSTRAINT camps_urls_http CHECK (coalesce(info_url, 'https://'::text) ~* '^https?://'::text AND coalesce(entry_url, 'https://'::text) ~* '^https?://'::text AND coalesce(organiser_instagram_url, 'https://'::text) ~* '^https?://'::text AND coalesce(wakepark_url, 'https://'::text) ~* '^https?://'::text)
+);
+CREATE TABLE public.coaches (
+                                     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+                                     name text NOT NULL CHECK (char_length(btrim(name)) >= 1 AND char_length(btrim(name)) <= 160),
+                                     instagram_url text CHECK (char_length(instagram_url) <= 500 AND instagram_url ~* '^https?://'::text),
+                                     photo_path text CHECK (char_length(photo_path) <= 500),
+                                     created_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     updated_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     CONSTRAINT coaches_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.camp_coaches (
+                                     camp_id bigint NOT NULL,
+                                     coach_id bigint NOT NULL,
+                                     sort_order smallint NOT NULL DEFAULT 0,
+                                     CONSTRAINT camp_coaches_pkey PRIMARY KEY (camp_id, coach_id),
+                                     CONSTRAINT camp_coaches_camp_id_fkey FOREIGN KEY (camp_id) REFERENCES public.camps(id) ON DELETE CASCADE,
+                                     CONSTRAINT camp_coaches_coach_id_fkey FOREIGN KEY (coach_id) REFERENCES public.coaches(id) ON DELETE RESTRICT
 );
 CREATE TABLE public.camp_submissions (
                                      id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,

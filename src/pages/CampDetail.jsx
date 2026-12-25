@@ -5,13 +5,16 @@ import { useT } from '../i18n/useT'
 import { useLanguage } from '../contexts/language-context'
 import { competitionState, formatCompetitionDate, idFromParam, dateSegments } from '../lib/competitionDates'
 import { CAMP_DETAIL_COLS, CAMP_LIST_COLS, CAMPS_PATH, campPath, campYear } from '../lib/camps'
+import { coachPath, coachesOf } from '../lib/coaches'
 import { useTrackCampView } from '../hooks/useTrackCampView'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
 import NotFound from './NotFound'
 import RemoteLogo from '../components/RemoteLogo'
+import CoachAvatar from '../components/CoachAvatar'
 // Mêmes styles que la fiche compétition : un seul fichier, aucune dérive possible.
 import styles from './CompetitionDetail.module.css'
+import coachStyles from './Coaches.module.css'
 
 // Deux groupes, comme pour une compétition. En grand, les COACHS : c'est ce
 // qui distingue un camp d'un autre, et ils prennent la place que le live
@@ -88,9 +91,7 @@ function CampDetail({ idSlug }) {
   const suffixFr = formatCompetitionDate(camp, 'fr') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
   const suffixEn = formatCompetitionDate(camp, 'en') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
   const missing = state === 'past' ? tr.camps.notAvailable : tr.camps.tbd
-  // Colonne JSONB (migration 0031) : défendue contre une valeur inattendue, la
-  // fiche ne doit pas tomber pour une liste mal formée.
-  const coaches = Array.isArray(camp.coaches) ? camp.coaches.filter(c => c?.name) : []
+  const coaches = coachesOf(camp)
 
   return (
     <div className={styles.page}>
@@ -147,8 +148,8 @@ function CampDetail({ idSlug }) {
           annoncé donne rendez-vous, le vide muet fait partir. */}
       <section className={styles.section}>
         <h2 className={styles.h2}>{tr.camps.linksTitle}</h2>
-        <ul className={`${styles.primary} ${styles.primaryPairs}`} role="list">
-          {coaches.length === 0 && (
+        {coaches.length === 0 ? (
+          <ul className={`${styles.primary} ${styles.primaryPairs}`} role="list">
             <li className={styles.offNow}>
               <span>
                 <Icon name="star" size={20} />
@@ -156,24 +157,25 @@ function CampDetail({ idSlug }) {
                 <span className={styles.tbd}>{missing}</span>
               </span>
             </li>
-          )}
-          {coaches.map((c, n) => (
-            <li key={n} className={styles.onNow}>
-              {c.instagram_url ? (
-                <a href={c.instagram_url} target="_blank" rel="noopener noreferrer">
-                  <Icon name="brand-instagram" size={20} />
+          </ul>
+        ) : (
+          <ul className={coachStyles.tiles} role="list">
+            {coaches.map(c => (
+              <li key={c.id} className={coachStyles.tile}>
+                <Link to={coachPath(c)} className={coachStyles.tileMain}>
+                  <CoachAvatar coach={c} className={coachStyles.tilePhoto} />
                   <span>{c.name}</span>
-                  <Icon name="external-link" size={15} className={styles.ext} />
-                </a>
-              ) : (
-                <span>
-                  <Icon name="star" size={20} />
-                  <span>{c.name}</span>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+                </Link>
+                {c.instagram_url && (
+                  <a href={c.instagram_url} target="_blank" rel="noopener noreferrer"
+                    className={coachStyles.tileInsta} aria-label={`Instagram — ${c.name}`}>
+                    <Icon name="brand-instagram" size={20} />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
 
         <ul className={styles.links} role="list">
           {LINKS.map(l => {

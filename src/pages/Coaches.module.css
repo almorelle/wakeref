@@ -1,0 +1,96 @@
+/* Trombinoscope et fiche d'un coach. Le reste (gabarit, titres de section,
+   listes) vient des modules des compétitions, comme pour les camps. */
+.wrap {
+  max-width: var(--page-max);
+  width: 100%;
+  margin: .75rem auto 4rem;
+  padding: 0 1.25rem;
+}
+.none { color: var(--c-muted); font-size: 14px; }
+
+.grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 28px 18px;
+}
+.card { display: flex; flex-direction: column; gap: 5px; }
+.photo { width: 100%; margin-bottom: 6px; }
+.name {
+  font-family: var(--font-title);
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}
+.card:hover .name { color: var(--c-accent-ink); }
+.next { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--c-muted); }
+.when { font-weight: 700; color: var(--c-text); }
+.idle { font-size: 13px; color: var(--c-muted); }
+
+.orphans { margin-top: 3rem; padding-top: 1.75rem; border-top: 1px dotted var(--c-rule); }
+.h2 {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+  margin-bottom: .5rem;
+}
+
+/* ══════════════ Fiche ══════════════ */
+.head { display: flex; align-items: flex-end; gap: 22px; }
+.portrait { width: clamp(120px, 26vw, 220px); }
+.headText { min-width: 0; }
+.insta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 14.5px;
+  color: var(--c-text);
+  border-bottom: 1px solid var(--c-rule);
+}
+.insta:hover { color: var(--c-accent-ink); }
+
+/* ══════════════ Coachs sur une fiche camp ══════════════
+   Deux cibles par tuile : la fiche du coach (la tuile) et son Instagram. */
+.tiles {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 1.75rem;
+}
+.tile {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--c-text);
+  background: var(--c-surface);
+}
+.tileMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 15px;
+  color: var(--c-text);
+}
+.tilePhoto { width: 72px; }
+.tileInsta {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--c-muted);
+}
+.tileMain:hover, .tileInsta:hover { color: var(--c-accent-ink); }
+
+@media (max-width: 560px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
+  .name { font-size: 20px; }
+  .head { gap: 16px; }
+  .tiles { grid-template-columns: 1fr; }
+}

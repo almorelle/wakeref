@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { competitionPath, slugify } from '../src/lib/competitionDates.js'
 import { tourPath, FEDERAL_PATH } from '../src/lib/competitionAssets.js'
 import { campPath, CAMPS_PATH } from '../src/lib/camps.js'
+import { coachPath, coachesFromCamps, COACHES_PATH } from '../src/lib/coaches.js'
 import { writeFileSync, mkdirSync, existsSync } from 'fs'
 
 dotenv.config({ path: '.env.local' })
@@ -28,6 +29,7 @@ const staticRoutes = [
   { url: '/contact', priority: 0.6, changefreq: 'weekly' },
   { url: '/competitions', priority: 0.7, changefreq: 'weekly' },
   { url: CAMPS_PATH,       priority: 0.7, changefreq: 'weekly' },
+  { url: COACHES_PATH,     priority: 0.6, changefreq: 'weekly' },
   // Statique, contrairement aux circuits : la page existe même sans compétition
   // fédérale publiée — elle dit alors qu'aucune n'est annoncée.
   { url: FEDERAL_PATH,    priority: 0.5, changefreq: 'weekly' },
@@ -135,7 +137,7 @@ async function fetchDynamicRoutes() {
   // fil `/wake-camps` étant dans les routes statiques.
   const { data: camps, error: campErr } = await supabase
     .from('camps')
-    .select('id, name')
+    .select('id, name, camp_coaches(sort_order, coaches(id, name))')
     .eq('published', true)
     .limit(MAX_ROWS)
   if (campErr) throw campErr
@@ -147,7 +149,14 @@ async function fetchDynamicRoutes() {
     changefreq: 'weekly',
   }))
 
-  return [...figureRoutes, ...competitionRoutes, ...tourRoutes, ...campRoutes]
+  // Un coach n'a de page que par ses camps publiés : on les déduit des camps.
+  const coachRoutes = coachesFromCamps(camps).map(c => ({
+    url: coachPath(c),
+    priority: 0.5,
+    changefreq: 'weekly',
+  }))
+
+  return [...figureRoutes, ...competitionRoutes, ...tourRoutes, ...campRoutes, ...coachRoutes]
 }
 
 function renderSitemap(routes) {

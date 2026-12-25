@@ -28,6 +28,8 @@ const TourCompetitions = lazy(() => import('./pages/TourCompetitions'))
 const FederalCompetitions = lazy(() => import('./pages/TourCompetitions').then(m => ({ default: m.FederalCompetitions })))
 const Camps = lazy(() => import('./pages/Camps'))
 const CampDetail = lazy(() => import('./pages/CampDetail'))
+const Coaches = lazy(() => import('./pages/Coaches'))
+const CoachDetail = lazy(() => import('./pages/CoachDetail'))
 const SubmitCamp = lazy(() => import('./pages/SubmitCamp'))
 const JudgeTraining = lazy(() => import('./pages/JudgeTraining'))
 // Saisie de run à la voix (outil juge) : route NON listée dans la Navbar,
@@ -51,6 +53,8 @@ const AdminSpecial = lazy(() => import('./pages/admin/AdminSpecial'))
 const AdminViews = lazy(() => import('./pages/admin/AdminViews'))
 const CompetitionForm = lazy(() => import('./pages/admin/CompetitionForm'))
 const AdminCamps = lazy(() => import('./pages/admin/AdminCamps'))
+const AdminCoaches = lazy(() => import('./pages/admin/AdminCoaches'))
+const CoachForm = lazy(() => import('./pages/admin/CoachForm'))
 const CampForm = lazy(() => import('./pages/admin/CampForm'))
 const AdminParcours = lazy(() => import('./pages/admin/AdminParcours'))
 const ParcoursSetup = lazy(() => import('./pages/admin/ParcoursSetup'))
@@ -82,10 +86,12 @@ export default function App() {
                 n'en prend qu'un. Groupée ici pour rester lisible avec les autres. */}
             <Route path="/competitions/circuit/:slug" element={<TourCompetitions />} />
             <Route path="/competitions/:idSlug" element={<CompetitionDetail />} />
-            {/* Camps : même ordre de déclaration. `/wake-camps/proposer` avant
-                `/wake-camps/:idSlug`, sinon « proposer » serait lu comme un id. */}
+            {/* Camps : même ordre de déclaration. `proposer` et `coachs` avant
+                `/wake-camps/:idSlug`, sinon ils seraient lus comme un id. */}
             <Route path="/wake-camps" element={<Camps />} />
             <Route path="/wake-camps/proposer" element={<SubmitCamp />} />
+            <Route path="/wake-camps/coachs" element={<Coaches />} />
+            <Route path="/wake-camps/coachs/:idSlug" element={<CoachDetail />} />
             <Route path="/wake-camps/:idSlug" element={<CampDetail />} />
             <Route path="/entrainement-juge" element={<JudgeTraining />} />
             <Route path="/entrainement-juge/voix" element={<JudgeVoice />} />
@@ -119,6 +125,9 @@ export default function App() {
             <Route path="camps" element={<AdminCamps />} />
             <Route path="camps/new" element={<CampForm />} />
             <Route path="camps/:id/edit" element={<CampForm />} />
+            <Route path="coachs" element={<AdminCoaches />} />
+            <Route path="coachs/new" element={<CoachForm />} />
+            <Route path="coachs/:id/edit" element={<CoachForm />} />
             <Route path="vues" element={<AdminViews />} />
             <Route path="special" element={<AdminSpecial />} />
           </Route>

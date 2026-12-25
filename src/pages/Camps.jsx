@@ -4,6 +4,7 @@ import { sortCompetitions } from '../lib/competitionDates'
 import { CAMP_LIST_COLS, CAMPS_PATH, CAMPS_PROPOSE_PATH, campPath } from '../lib/camps'
 import { useT } from '../i18n/useT'
 import SEO from '../components/SEO'
+import CampsHeader from '../components/CampsHeader'
 import CompetitionRibbon from '../components/CompetitionRibbon'
 // Même mise en page que l'agenda des compétitions : un seul fichier de styles.
 import styles from './Competitions.module.css'
@@ -12,6 +13,7 @@ import styles from './Competitions.module.css'
 // exactement le même rendu (millésimes, repère « aujourd'hui » et centrage sur
 // lui, passé et autres années en compact, ligne « ? »). Pas de page par saison —
 // choix du propriétaire le 2026-12-21, pour que les deux agendas se lisent pareil.
+// L'autre vue, par coach, est `Coaches.jsx`.
 
 export default function Camps() {
   const tr = useT()
@@ -48,10 +50,7 @@ export default function Camps() {
         descriptionEn="The cable wakeboard camp calendar: dates, venues, sign-ups and info."
         path={CAMPS_PATH}
       />
-      <header className={styles.masthead}>
-        <h1 className={styles.title}>{tr.camps.title}</h1>
-        <p className={styles.subtitle}>{tr.camps.subtitle}</p>
-      </header>
+      <CampsHeader subtitle={tr.camps.subtitle} />
 
       {loading && <span className="spinner" />}
       {failed && <p className={styles.empty}>{tr.camps.loadError}</p>}

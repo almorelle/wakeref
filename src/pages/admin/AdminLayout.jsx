@@ -50,6 +50,7 @@ export default function AdminLayout() {
     { to: '/admin/parcours',      icon: 'arrow-zig-zag',     label: 'Cable setups'          },
     { to: '/admin/competitions',  icon: 'calendar-event',    label: 'Compétitions'          },
     { to: '/admin/camps',         icon: 'sun',               label: 'Wake camps'           },
+    { to: '/admin/coachs',        icon: 'users',             label: 'Coachs'                },
     { to: '/admin/no-videos',     icon: 'video-off',         label: 'À compléter'           },
     { to: '/admin/a-traiter',     icon: 'inbox',             label: 'À traiter'             },
     { to: '/admin/vues',          icon: 'eye',               label: 'Vues'                  },

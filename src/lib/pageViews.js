@@ -22,6 +22,9 @@
    `/competitions/circuit/:slug` reste agrégé : trois circuits, et un slug
    dérivé d'un nom en texte libre, sans id pour résister à un renommage.
 
+   `/wake-camps/coachs/:idSlug` reste agrégé aussi, alors qu'un id existe : un
+   compteur par personne finirait en classement des coachs.
+
    Les surfaces chromeless (`/grille-composition`, `/juge`) ne passent pas par
    `PublicLayout` et ne sont donc pas comptées — cohérent avec leur absence du
    sitemap et de la navigation (cf. /admin/special). */
@@ -39,6 +42,8 @@ export const PAGE_ROUTES = [
   { path: '/competitions/circuit/:slug', label: 'Page de circuit'          },
   { path: '/wake-camps',                label: 'Agenda des wake camps'     },
   { path: '/wake-camps/proposer',       label: 'Proposer un wake camp'     },
+  { path: '/wake-camps/coachs',         label: 'Wake camps par coach'      },
+  { path: '/wake-camps/coachs/:idSlug', label: 'Fiche coach'               },
   { path: '/composition',               label: 'Compo'                     },
   { path: '/composition/:id',           label: 'Run partagé'               },
   { path: '/entrainement-juge',         label: 'Entraînement juge'         },
@@ -58,6 +63,7 @@ export const LABELS = Object.fromEntries(PAGE_ROUTES.map(r => [r.path, r.label])
 // (`/competitions/proposer`, `/competitions/federales`) sont reconnus avant.
 const PARAMETRES = [
   { re: /^\/competitions\/circuit\/[^/]+$/, path: '/competitions/circuit/:slug' },
+  { re: /^\/wake-camps\/coachs\/[^/]+$/,    path: '/wake-camps/coachs/:idSlug'   },
   { re: /^\/composition\/[^/]+$/,           path: '/composition/:id'            },
 ]
 
