@@ -48,6 +48,9 @@ $$;
 -- le plafond sans même envoyer de message.
 revoke execute on function public.claim_contact_send() from public, anon, authenticated;
 grant  execute on function public.claim_contact_send() to service_role;
+-- Sur cette base, service_role n'avait pas accès au schéma : l'appel échouait en
+-- « permission denied for schema public ».
+grant  usage   on schema public to service_role;
 
 -- ── 2. Index de recherche ────────────────────────────────────────────────────
 -- `search_figures` cherche aussi dans les alias : son expression n'est plus celle
