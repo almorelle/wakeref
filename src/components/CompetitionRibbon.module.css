@@ -153,31 +153,40 @@
   .row:hover .name { color: var(--c-accent-ink); }
 }
 
-/* ══════════════ Les coachs (camps) ══════════════
+/* ══════════════ Coachs (camps) et park (compétitions) ══════════════
    De petits tirages à marge blanche, posés un peu de travers comme l'affiche : la
    marge les distingue du logo, carré lui aussi. */
-.coaches {
-  --face: 38px;
+.withPrints {
+  --print: 38px;
   display: flex;
   align-items: center;
   gap: 10px;
   margin-top: 7px;
   max-width: 100%;
 }
-.left .coaches { flex-direction: row-reverse; }
-.faces { display: flex; flex: none; padding: 2px 0; }
+.left .withPrints { flex-direction: row-reverse; }
+.prints { display: flex; flex: none; padding: 2px 0; }
 /* Deux classes : la règle doit l'emporter sur `.avatar`, quel que soit l'ordre
    des feuilles de style. */
-.faces .face {
-  width: var(--face);
+.prints .print {
+  width: var(--print);
   aspect-ratio: .82;
   border: 2px solid #fff;
   box-shadow: 0 1px 2px rgba(42, 30, 48, .4);
   transform: rotate(-3deg);
 }
-.faces .face:nth-child(even) { transform: rotate(2.5deg) translateY(1px); }
-.faces .face + .face { margin-left: -4px; }
-.who { font-size: 13px; line-height: 1.3; color: var(--c-muted); text-wrap: balance; }
+.prints .print:nth-child(even) { transform: rotate(2.5deg) translateY(1px); }
+.prints .print + .print { margin-left: -4px; }
+/* Un logo n'est jamais recadré : tirage carré, image contenue sur fond blanc. */
+.prints .parkPrint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #fff;
+}
+.who { min-width: 0; font-size: 13px; line-height: 1.3; color: var(--c-muted); text-wrap: balance; }
 
 /* ══════════════ L'appel à contribution ══════════════
    Une entrée du fil comme les autres, à ceci près qu'elle n'a pas de date : le
@@ -208,9 +217,10 @@
 .next .when { font-size: 84px; }
 .next .name { font-size: 36px; line-height: 1; }
 .next .meta { font-size: 14.5px; margin-top: 4px; }
-.next .coaches { --face: 64px; margin-top: 14px; gap: 14px; }
-.next .face { border-width: 3px; }
+.next .withPrints { --print: 64px; margin-top: 14px; gap: 14px; }
+.next .print { border-width: 3px; }
 .next .who { font-size: 14.5px; color: var(--c-text); }
+.next .who .meta { font-size: 13px; margin-top: 2px; }
 
 .poster {
   grid-row: 1;
@@ -407,12 +417,12 @@
   .year, .todayMark { text-align: left; margin-left: 0; }
   .name { font-size: clamp(18px, 5vw, 22px); }
   .when { font-size: 40px; }
-  .left .coaches { flex-direction: row; }
+  .left .withPrints { flex-direction: row; }
   /* L'affiche passe sous le texte, à droite du filet : le fil reste visible. */
   .next .row { align-items: start; row-gap: 2rem; }
   .next .when { font-size: 66px; }
   .next .name { font-size: 28px; }
-  .next .coaches { --face: 56px; }
+  .next .withPrints { --print: 56px; }
   .poster, .left .poster {
     grid-column: 2;
     grid-row: 2;

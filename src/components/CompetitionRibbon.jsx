@@ -188,6 +188,28 @@ export default function CompetitionRibbon({
             )}
           </span>
         )
+        // Le logo du park, en petit tirage à côté de son nom. Seulement s'il n'est
+        // pas déjà sur la ligne de temps, faute de logo propre à l'événement ; et
+        // seulement dans l'agenda, les pages de circuit gardent leur ligne sobre.
+        const parkPrint = timeline && !compact && !parkInName && c.wakepark && c.logo_path && c.park_logo_path
+        const parkInMeta = !compact && !parkInName && c.wakepark && !parkPrint
+        // Le scotch « en live » ferme la méta plutôt que d'occuper une ligne à lui.
+        // La forme compacte n'y garde que l'état (annulée, en cours). Rendue
+        // seulement si elle a un contenu, sinon elle laisse une ligne vide.
+        const meta = (c.cancelled || (isLive && !isNext) || parkInMeta
+          || (!compact && (c.tour_name || c.affiliation === 'federal'))) && (
+          <span className={styles.meta}>
+            {c.cancelled && <span className={styles.cancelledTag}>{t.cancelled}</span>}
+            {parkInMeta && <span>{c.wakepark}</span>}
+            {!compact && c.tour_name && <span>{c.tour_name}</span>}
+            {!compact && c.affiliation === 'federal' && <span>{t.federal}</span>}
+            {isLive && !isNext && (
+              <span className={styles.liveTape}>
+                <span className={styles.liveDot} aria-hidden="true" />{t.live}
+              </span>
+            )}
+          </span>
+        )
         const delay = isNext && !isLive ? countdown(c, now) : null
         // Le titre d'année coiffe ses lignes : « 2027 » au-dessus des lignes de
         // 2027. Le repère « aujourd'hui » appartient à l'année en cours : posé
@@ -251,33 +273,20 @@ export default function CompetitionRibbon({
                 {/* Le park passe à la ligne d'un bloc : « Hip-Notics » se coupait au tiret. */}
                 {parkInName && c.wakepark && <> — <span className={styles.park}>{c.wakepark}</span></>}
               </span>
-              {/* Une seule ligne de méta, que le scotch « en live » ferme : il
-                  partageait auparavant la colonne avec le nom, une ligne pour lui
-                  seul sous une ligne à moitié vide. La forme compacte n'y garde
-                  que ce qui tient de l'état — annulée, en cours —, jamais le lieu
-                  ni le circuit. */}
-              {/* Rendue seulement si elle a un contenu : un camp en pleine forme
-                  (wakepark déjà dans le nom, ni circuit ni fédération) laissait
-                  sinon une ligne vide sous son nom. */}
-              {(c.cancelled || (isLive && !isNext) || (!compact && ((!parkInName && c.wakepark) || c.tour_name || c.affiliation === 'federal'))) && (
-                <span className={styles.meta}>
-                  {c.cancelled && <span className={styles.cancelledTag}>{t.cancelled}</span>}
-                  {!compact && !parkInName && c.wakepark && <span>{c.wakepark}</span>}
-                  {!compact && c.tour_name && <span>{c.tour_name}</span>}
-                  {!compact && c.affiliation === 'federal' && <span>{t.federal}</span>}
-                  {isLive && !isNext && (
-                    <span className={styles.liveTape}>
-                      <span className={styles.liveDot} aria-hidden="true" />{t.live}
-                    </span>
-                  )}
+              {parkPrint ? (
+                <span className={styles.withPrints}>
+                  <span className={styles.prints}>
+                    <RemoteLogo path={c.park_logo_path} className={`${styles.print} ${styles.parkPrint}`} imgClassName={styles.logo} />
+                  </span>
+                  <span className={styles.who}>{c.wakepark}{meta}</span>
                 </span>
-              )}
+              ) : meta}
               {/* Les noms sont toujours écrits : un visage seul ne dit rien à qui ne
                   le connaît pas. Au-delà de deux, les prénoms suffisent. */}
               {coaches.length > 0 && (
-                <span className={styles.coaches}>
-                  <span className={styles.faces}>
-                    {coaches.map(p => <CoachAvatar key={p.id} coach={p} className={styles.face} />)}
+                <span className={styles.withPrints}>
+                  <span className={styles.prints}>
+                    {coaches.map(p => <CoachAvatar key={p.id} coach={p} className={styles.print} />)}
                   </span>
                   <span className={styles.who}>
                     <span className="sr-only">{t.withCoaches} </span>
