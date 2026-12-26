@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
 import { useLanguage } from '../contexts/language-context'
 import {
-  competitionState, competitionPath, formatCompetitionDate, idFromParam, dateSegments,
+  competitionState, competitionPath, formatCompetitionDate, idFromParam,
 } from '../lib/competitionDates'
 import { PARK_COLS } from '../lib/parks'
 import SEO from '../components/SEO'
@@ -12,6 +12,7 @@ import Icon from '../components/Icon'
 import NotFound from './NotFound'
 import VideoCard from '../components/VideoCards'
 import RemoteLogo from '../components/RemoteLogo'
+import EventHeader from '../components/EventHeader'
 import { useTrackCompetitionView } from '../hooks/useTrackCompetitionView'
 import { FFSNW_URL, FFSNW_LOGO, FEDERAL_PATH, tourLogoPath, tourPath } from '../lib/competitionAssets'
 import styles from './CompetitionDetail.module.css'
@@ -24,7 +25,9 @@ const COLS = `id, name, date_start, date_end, date_precision, affiliation,
 
 // Les liens sont en deux groupes : ce qui se fait MAINTENANT (suivre, s'inscrire)
 // et le reste. Six lignes identiques ne se hiérarchisaient pas ; là, ce qui est
-// actionnable pendant la compétition se voit en premier et en grand.
+// actionnable pendant la compétition se voit en premier et en grand. Un lien
+// absent quitte les tuiles et ferme la liste : trois grandes cases « à venir »
+// passaient devant les liens utilisables.
 const PRIMARY = [
   { key: 'live_video_url',   labelKey: 'liveVideo',   icon: 'brand-youtube' },
   { key: 'live_scoring_url', labelKey: 'liveScoring', icon: 'list'          },
@@ -33,7 +36,7 @@ const PRIMARY = [
 const SECONDARY = [
   { key: 'info_url',                labelKey: 'info',         icon: 'info-circle'     },
   { key: 'organiser_instagram_url', labelKey: 'organiser',    icon: 'home'            },
-  { key: 'wakepark_url',            labelKey: 'wakeparkLink', icon: 'link', tape: 'wakepark' },
+  { key: 'wakepark_url',            labelKey: 'wakeparkLink', icon: 'link' },
 ]
 
 // Le composant est re-monté à chaque changement d'URL (`key`), ce qui remet
@@ -106,13 +109,16 @@ function CompetitionDetail({ idSlug }) {
   if (!comp) return <NotFound />
 
   const state = competitionState(comp)
-  const isYear = comp.date_precision === 'year'
-  const when = formatCompetitionDate(comp, lang)
-  // Chaque description porte la date dans SA langue : `when` suit la langue
-  // active, l'injecter dans les deux produirait une date française dans le texte
-  // anglais dès que <SEO> émettra des alternates.
+  // Chaque description porte la date dans SA langue, pas dans la langue active :
+  // sinon une date française finirait dans le texte anglais.
   const suffixFr = formatCompetitionDate(comp, 'fr') + (comp.wakepark ? ` — ${comp.wakepark}` : '')
   const suffixEn = formatCompetitionDate(comp, 'en') + (comp.wakepark ? ` — ${comp.wakepark}` : '')
+
+  const primary = PRIMARY.filter(l => comp[l.key])
+  const others = [
+    ...SECONDARY.filter(l => comp[l.key]),
+    ...[...PRIMARY, ...SECONDARY].filter(l => !comp[l.key]),
+  ]
 
   return (
     <div className={styles.page}>
@@ -143,140 +149,102 @@ function CompetitionDetail({ idSlug }) {
         </Link>
       </div>
 
-      <header className={styles.masthead}>
-        {/* L'affiche dans son format d'origine : ni recadrée ni étirée, on ne
-            sait pas ce que l'organisateur a produit. */}
-        {comp.poster_path && (
-          <div className={styles.posterWrap}>
-            {/* `eager` : l'affiche est en tête de page, c'est l'image que le
-                visiteur attend en premier — la différer ne ferait que la retarder. */}
-            <RemoteLogo path={comp.poster_path} alt={tr.posterAlt(comp.name)} imgClassName={styles.poster} eager />
-          </div>
-        )}
-        <p className={styles.when}>
-          {dateSegments(when, lang).map((seg, n) => (
-            <span key={n} className={seg.isMonth ? styles.month : undefined}>{seg.text}</span>
-          ))}
-          {isYear && <span className={styles.fuzzy}>{tr.competitions.dateTbd}</span>}
-        </p>
-        <h1 className={`${styles.title} ${comp.cancelled ? styles.struck : ''}`}>{comp.name}</h1>
-        {(state === 'live' || comp.cancelled) && (
-          <p className={styles.meta}>
-            {state === 'live' && !isYear && (
-              <span className={styles.liveTag}><span className={styles.dot} aria-hidden="true" />{tr.competitions.live}</span>
-            )}
-            {comp.cancelled && <span className={styles.cancelledTag}>{tr.competitions.cancelled}</span>}
-          </p>
-        )}
-
-        {/* L'appartenance, dite une seule fois et illustrée. Le wakepark et la
-            typologie ne sont plus répétés en texte ici : le premier a son lien
-            plus bas, la seconde se lit au logo. */}
-        {(comp.affiliation === 'federal' || comp.tour_name) && (
-          <div className={styles.affil}>
-            {comp.affiliation === 'federal' && (
-              <a className={styles.affilItem} href={FFSNW_URL} target="_blank" rel="noopener noreferrer">
-                <RemoteLogo path={FFSNW_LOGO} alt="" height={30} />
-                <span>{tr.competitions.affiliatedTo}</span>
-                <Icon name="external-link" size={13} />
-              </a>
-            )}
-            {comp.tour_name && (
-              comp.tour_url ? (
-                <a className={styles.affilItem} href={comp.tour_url} target="_blank" rel="noopener noreferrer">
-                  <RemoteLogo path={tourLogoPath(comp.tour_name)} alt="" height={30} />
-                  <span>{tr.competitions.partOf}</span>
-                  <span className={styles.tapeSmall}>{comp.tour_name}</span>
+      <div className={comp.poster_path ? `${styles.layout} ${styles.withPoster}` : styles.layout}>
+        <EventHeader event={comp} copy={tr.competitions}>
+          {/* L'appartenance, dite une seule fois et illustrée. La typologie n'est
+              pas répétée en texte : elle se lit au logo. */}
+          {(comp.affiliation === 'federal' || comp.tour_name) && (
+            <div className={styles.affil}>
+              {comp.affiliation === 'federal' && (
+                <a className={styles.affilItem} href={FFSNW_URL} target="_blank" rel="noopener noreferrer">
+                  <RemoteLogo path={FFSNW_LOGO} alt="" height={30} />
+                  <span>{tr.competitions.affiliatedTo}</span>
                   <Icon name="external-link" size={13} />
                 </a>
-              ) : (
-                <span className={styles.affilItem}>
-                  <RemoteLogo path={tourLogoPath(comp.tour_name)} alt="" height={30} />
-                  <span>{tr.competitions.partOf}</span>
-                  <span className={styles.tapeSmall}>{comp.tour_name}</span>
-                </span>
-              )
-            )}
-          </div>
-        )}
-        {/* Sur leur propre ligne, sous le bloc : ces destinations sont INTERNES,
-            alors que tout ce qui précède sort du site. Les mêler sur la même
-            rangée aurait rendu les deux indiscernables au premier coup d'œil. */}
-        {(comp.affiliation === 'federal' || tourPath(comp.tour_name)) && (
-          <div className={styles.innerLinks}>
-            {comp.affiliation === 'federal' && (
-              <Link className={styles.innerLink} to={FEDERAL_PATH}>
-                {tr.competitions.federalSeeAll} <Icon name="arrow-right" size={13} />
-              </Link>
-            )}
-            {/* Le garde porte sur le CHEMIN, pas sur le nom : un nom truthy peut
-                ne produire aucun slug (« ??? », « — »), `tourPath` renvoie alors
-                null, et <Link to={null}> lève dans le routeur — la fiche entière
-                tombait. */}
-            {tourPath(comp.tour_name) && (
-              <Link className={styles.innerLink} to={tourPath(comp.tour_name)}>
-                {tr.competitions.tourSeeAll} <Icon name="arrow-right" size={13} />
-              </Link>
-            )}
-          </div>
-        )}
-      </header>
+              )}
+              {comp.tour_name && (
+                comp.tour_url ? (
+                  <a className={styles.affilItem} href={comp.tour_url} target="_blank" rel="noopener noreferrer">
+                    <RemoteLogo path={tourLogoPath(comp.tour_name)} alt="" height={30} />
+                    <span>{tr.competitions.partOf}</span>
+                    <span className={styles.tapeSmall}>{comp.tour_name}</span>
+                    <Icon name="external-link" size={13} />
+                  </a>
+                ) : (
+                  <span className={styles.affilItem}>
+                    <RemoteLogo path={tourLogoPath(comp.tour_name)} alt="" height={30} />
+                    <span>{tr.competitions.partOf}</span>
+                    <span className={styles.tapeSmall}>{comp.tour_name}</span>
+                  </span>
+                )
+              )}
+            </div>
+          )}
+          {/* Sur leur propre ligne, sous le bloc : ces destinations sont INTERNES,
+              alors que tout ce qui précède sort du site. Les mêler sur la même
+              rangée aurait rendu les deux indiscernables au premier coup d'œil. */}
+          {(comp.affiliation === 'federal' || tourPath(comp.tour_name)) && (
+            <div className={styles.innerLinks}>
+              {comp.affiliation === 'federal' && (
+                <Link className={styles.innerLink} to={FEDERAL_PATH}>
+                  {tr.competitions.federalSeeAll} <Icon name="arrow-right" size={13} />
+                </Link>
+              )}
+              {/* Le garde porte sur le CHEMIN, pas sur le nom : un nom truthy peut
+                  ne produire aucun slug (« ??? », « — »), `tourPath` renvoie alors
+                  null, et <Link to={null}> lève dans le routeur — la fiche entière
+                  tombait. */}
+              {tourPath(comp.tour_name) && (
+                <Link className={styles.innerLink} to={tourPath(comp.tour_name)}>
+                  {tr.competitions.tourSeeAll} <Icon name="arrow-right" size={13} />
+                </Link>
+              )}
+            </div>
+          )}
+        </EventHeader>
 
-      {/* Les liens sortants. Un lien absent s'affiche « à venir » plutôt que de
-          disparaître : le vide annoncé donne rendez-vous, le vide muet fait partir. */}
-      <section className={styles.section}>
-        <h2 className={styles.h2}>{tr.competitions.linksTitle}</h2>
-        <ul className={styles.primary} role="list">
-          {PRIMARY.map(l => {
-            const url = comp[l.key]
-            return (
-              <li key={l.key} className={url ? styles.onNow : styles.offNow}>
-                {url ? (
-                  <a href={url} target="_blank" rel="noopener noreferrer">
+        {/* Les liens sortants. Un lien absent s'affiche « à venir » plutôt que de
+            disparaître : le vide annoncé donne rendez-vous, le vide muet fait partir. */}
+        <section className={styles.section}>
+          <h2 className={styles.h2}>{tr.competitions.linksTitle}</h2>
+          {primary.length > 0 && (
+            <ul className={styles.primary} role="list">
+              {primary.map(l => (
+                <li key={l.key} className={styles.onNow}>
+                  <a href={comp[l.key]} target="_blank" rel="noopener noreferrer">
                     <Icon name={l.icon} size={20} />
                     <span>{tr.competitions.links[l.labelKey]}</span>
                     <Icon name="external-link" size={15} className={styles.ext} />
                   </a>
-                ) : (
-                  <span>
-                    <Icon name={l.icon} size={20} />
-                    <span>{tr.competitions.links[l.labelKey]}</span>
-                    <span className={styles.tbd}>{state === 'past' ? tr.competitions.notAvailable : tr.competitions.tbd}</span>
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <ul className={styles.links} role="list">
-          {SECONDARY.map(l => {
-            const url = comp[l.key]
-            return (
-              <li key={l.key} className={url ? styles.linkOn : styles.linkOff}>
-                {url ? (
-                  <a href={url} target="_blank" rel="noopener noreferrer">
-                    <Icon name={l.icon} size={17} />
-                    <span>{tr.competitions.links[l.labelKey]}</span>
-                    {l.tape && comp[l.tape] && <span className={styles.tape}>{comp[l.tape]}</span>}
-                    <Icon name="external-link" size={14} className={styles.ext} />
-                  </a>
-                ) : (
-                  <span>
-                    <Icon name={l.icon} size={17} />
-                    <span>{tr.competitions.links[l.labelKey]}</span>
-                    {/* Le nom du parc est porté par l'étiquette du lien ; sans
-                        lui il disparaissait de la page entière, alors qu'il y
-                        figurait encore dans la méta-description. */}
-                    {l.tape && comp[l.tape] && <span className={styles.tape}>{comp[l.tape]}</span>}
-                    <span className={styles.tbd}>{state === 'past' ? tr.competitions.notAvailable : tr.competitions.tbd}</span>
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+          <ul className={styles.links} role="list">
+            {others.map(l => {
+              const url = comp[l.key]
+              return (
+                <li key={l.key} className={url ? styles.linkOn : styles.linkOff}>
+                  {url ? (
+                    <a href={url} target="_blank" rel="noopener noreferrer">
+                      <Icon name={l.icon} size={17} />
+                      <span>{tr.competitions.links[l.labelKey]}</span>
+                      <Icon name="external-link" size={14} className={styles.ext} />
+                    </a>
+                  ) : (
+                    <span>
+                      <Icon name={l.icon} size={17} />
+                      <span>{tr.competitions.links[l.labelKey]}</span>
+                      <span className={styles.tbd}>{state === 'past' ? tr.competitions.notAvailable : tr.competitions.tbd}</span>
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      </div>
 
       {/* La section reste visible pour une compétition passée sans vidéo : c'est
           exactement le cas où le vide annoncé donne rendez-vous. Pour une

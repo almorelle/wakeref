@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
-import { useLanguage } from '../contexts/language-context'
-import { competitionState, formatCompetitionDate, idFromParam, dateSegments } from '../lib/competitionDates'
+import { competitionState, formatCompetitionDate, idFromParam } from '../lib/competitionDates'
 import { CAMP_DETAIL_COLS, CAMP_LIST_COLS, CAMPS_PATH, campPath, campYear } from '../lib/camps'
 import { coachPath, coachesOf } from '../lib/coaches'
 import { useTrackCampView } from '../hooks/useTrackCampView'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
 import NotFound from './NotFound'
-import RemoteLogo from '../components/RemoteLogo'
+import EventHeader from '../components/EventHeader'
 import CoachAvatar from '../components/CoachAvatar'
+import CampList from '../components/CampList'
 // Mêmes styles que la fiche compétition : un seul fichier, aucune dérive possible.
 import styles from './CompetitionDetail.module.css'
 import coachStyles from './Coaches.module.css'
@@ -23,7 +23,7 @@ const LINKS = [
   { key: 'entry_url',               labelKey: 'entry',        icon: 'send'        },
   { key: 'info_url',                labelKey: 'info',         icon: 'info-circle' },
   { key: 'organiser_instagram_url', labelKey: 'organiser',    icon: 'home'        },
-  { key: 'wakepark_url',            labelKey: 'wakeparkLink', icon: 'link', tape: 'wakepark' },
+  { key: 'wakepark_url',            labelKey: 'wakeparkLink', icon: 'link' },
 ]
 
 // Le composant est re-monté à chaque changement d'URL (`key`) : passer d'une
@@ -36,7 +36,6 @@ export default function CampDetailRoute() {
 function CampDetail({ idSlug }) {
   const id = idFromParam(idSlug)
   const tr = useT()
-  const { lang } = useLanguage()
   const navigate = useNavigate()
   // Venu du fil, « ← Camps » revient en arrière au lieu d'ouvrir une page neuve,
   // et retrouve la position de défilement (cf. CompetitionDetail).
@@ -85,8 +84,6 @@ function CampDetail({ idSlug }) {
   if (!camp) return <NotFound />
 
   const state = competitionState(camp)
-  const isYear = camp.date_precision === 'year'
-  const when = formatCompetitionDate(camp, lang)
   // Chaque description porte la date dans SA langue (cf. CompetitionDetail).
   const suffixFr = formatCompetitionDate(camp, 'fr') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
   const suffixEn = formatCompetitionDate(camp, 'en') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
@@ -120,110 +117,78 @@ function CampDetail({ idSlug }) {
         </Link>
       </div>
 
-      <header className={styles.masthead}>
-        {camp.poster_path && (
-          <div className={styles.posterWrap}>
-            {/* `eager` : l'affiche est en tête de page, la différer la retarderait. */}
-            <RemoteLogo path={camp.poster_path} alt={tr.posterAlt(camp.name)} imgClassName={styles.poster} eager />
-          </div>
-        )}
-        <p className={styles.when}>
-          {dateSegments(when, lang).map((seg, n) => (
-            <span key={n} className={seg.isMonth ? styles.month : undefined}>{seg.text}</span>
-          ))}
-          {isYear && <span className={styles.fuzzy}>{tr.camps.dateTbd}</span>}
-        </p>
-        <h1 className={`${styles.title} ${camp.cancelled ? styles.struck : ''}`}>{camp.name}</h1>
-        {(state === 'live' || camp.cancelled) && (
-          <p className={styles.meta}>
-            {state === 'live' && !isYear && (
-              <span className={styles.liveTag}><span className={styles.dot} aria-hidden="true" />{tr.camps.live}</span>
-            )}
-            {camp.cancelled && <span className={styles.cancelledTag}>{tr.camps.cancelled}</span>}
-          </p>
-        )}
-      </header>
+      <div className={camp.poster_path ? `${styles.layout} ${styles.withPoster}` : styles.layout}>
+        <EventHeader event={camp} copy={tr.camps} />
 
-      {/* Un lien absent s'affiche « à venir » plutôt que de disparaître : le vide
-          annoncé donne rendez-vous, le vide muet fait partir. */}
-      <section className={styles.section}>
-        <h2 className={styles.h2}>{tr.camps.linksTitle}</h2>
-        {coaches.length === 0 ? (
-          <ul className={`${styles.primary} ${styles.primaryPairs}`} role="list">
-            <li className={styles.offNow}>
-              <span>
-                <Icon name="star" size={20} />
-                <span>{tr.camps.coaches}</span>
-                <span className={styles.tbd}>{missing}</span>
-              </span>
-            </li>
-          </ul>
-        ) : (
-          <ul className={coachStyles.tiles} role="list">
-            {coaches.map(c => (
-              <li key={c.id} className={coachStyles.tile}>
-                <Link to={coachPath(c)} className={coachStyles.tileMain}>
-                  <CoachAvatar coach={c} className={coachStyles.tilePhoto} />
-                  <span>{c.name}</span>
-                </Link>
-                {c.instagram_url && (
-                  <a href={c.instagram_url} target="_blank" rel="noopener noreferrer"
-                    className={coachStyles.tileInsta} aria-label={`Instagram — ${c.name}`}>
-                    <Icon name="brand-instagram" size={20} />
-                  </a>
-                )}
+        {/* Un lien absent s'affiche « à venir » plutôt que de disparaître : le vide
+            annoncé donne rendez-vous, le vide muet fait partir. */}
+        <section className={styles.section}>
+          <h2 className={styles.h2}>{tr.camps.linksTitle}</h2>
+          {coaches.length === 0 ? (
+            <ul className={`${styles.primary} ${styles.primaryPairs}`} role="list">
+              <li className={styles.offNow}>
+                <span>
+                  <Icon name="star" size={20} />
+                  <span>{tr.camps.coaches}</span>
+                  <span className={styles.tbd}>{missing}</span>
+                </span>
               </li>
-            ))}
-          </ul>
-        )}
+            </ul>
+          ) : (
+            <ul className={coachStyles.tiles} role="list">
+              {coaches.map(c => (
+                <li key={c.id} className={coachStyles.tile}>
+                  <Link to={coachPath(c)} className={coachStyles.tileMain}>
+                    <CoachAvatar coach={c} className={coachStyles.tilePhoto} />
+                    <span>{c.name}</span>
+                  </Link>
+                  {c.instagram_url && (
+                    <a href={c.instagram_url} target="_blank" rel="noopener noreferrer"
+                      className={coachStyles.tileInsta} aria-label={`Instagram — ${c.name}`}>
+                      <Icon name="brand-instagram" size={20} />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <ul className={styles.links} role="list">
-          {LINKS.map(l => {
-            const url = camp[l.key]
-            return (
-              <li key={l.key} className={url ? styles.linkOn : styles.linkOff}>
-                {url ? (
-                  <a href={url} target="_blank" rel="noopener noreferrer">
-                    <Icon name={l.icon} size={17} />
-                    <span>{tr.camps.links[l.labelKey]}</span>
-                    {l.tape && camp[l.tape] && <span className={styles.tape}>{camp[l.tape]}</span>}
-                    <Icon name="external-link" size={14} className={styles.ext} />
-                  </a>
-                ) : (
-                  <span>
-                    <Icon name={l.icon} size={17} />
-                    <span>{tr.camps.links[l.labelKey]}</span>
-                    {/* Le nom du parc porte l'étiquette du lien : sans lui, il
-                        disparaîtrait de la page alors qu'il figure en méta. */}
-                    {l.tape && camp[l.tape] && <span className={styles.tape}>{camp[l.tape]}</span>}
-                    {/* Pas de lien d'inscription : on s'inscrit en écrivant à
-                        l'organisateur — le dire plutôt que « à venir ». Camps
-                        passés compris (choix du propriétaire, 2026-12-22). */}
-                    <span className={styles.tbd}>
-                      {l.key === 'entry_url' ? tr.camps.contactOrganiser : missing}
+          <ul className={styles.links} role="list">
+            {LINKS.map(l => {
+              // Pas de lien d'inscription : on s'inscrit en écrivant à
+              // l'organisateur, et la ligne y mène. Camps passés compris (choix
+              // du propriétaire, 2026-12-22).
+              const viaOrganiser = l.key === 'entry_url' && !camp.entry_url
+              const url = viaOrganiser ? camp.organiser_instagram_url : camp[l.key]
+              const note = viaOrganiser ? tr.camps.contactOrganiser : missing
+              return (
+                <li key={l.key} className={url ? styles.linkOn : styles.linkOff}>
+                  {url ? (
+                    <a href={url} target="_blank" rel="noopener noreferrer">
+                      <Icon name={l.icon} size={17} />
+                      <span>{tr.camps.links[l.labelKey]}</span>
+                      {viaOrganiser && <span className={styles.tbd}>{note}</span>}
+                      <Icon name="external-link" size={14} className={styles.ext} />
+                    </a>
+                  ) : (
+                    <span>
+                      <Icon name={l.icon} size={17} />
+                      <span>{tr.camps.links[l.labelKey]}</span>
+                      <span className={styles.tbd}>{note}</span>
                     </span>
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      </div>
 
       {siblings.length > 0 && (
         <section className={styles.section}>
           <h2 className={styles.h2}>{tr.camps.alsoTitle.replace('{year}', campYear(camp))}</h2>
-          <ul className={styles.siblings} role="list">
-            {siblings.map(s => (
-              <li key={s.id}>
-                <Link to={campPath(s)}>
-                  <span className={styles.sibWhen}>{formatCompetitionDate(s, lang)}</span>
-                  <span className={s.cancelled ? styles.struck : undefined}>{s.name}</span>
-                  {s.cancelled && <span className={styles.cancelledTag}>{tr.camps.cancelled}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {/* Avec le park : quatre « World Wake Camp » ne se distinguent que par lui. */}
+          <CampList camps={siblings} />
         </section>
       )}
     </div>

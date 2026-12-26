@@ -6,7 +6,9 @@ import {
   competitionState, competitionPath, countdown, dateSegmentsNoYear, nextEvents, todayISO,
 } from '../lib/competitionDates'
 import { coachesOf } from '../lib/coaches'
+import { reducedMotion } from '../hooks/useReducedMotion'
 import CoachAvatar from './CoachAvatar'
+import Icon from './Icon'
 import RemoteLogo from './RemoteLogo'
 import styles from './CompetitionRibbon.module.css'
 
@@ -63,6 +65,7 @@ export default function CompetitionRibbon({
   const t = copy || tr.competitions
   const { lang } = useLanguage()
   const anchorRef = useRef(null)
+  const aheadRef = useRef(null)
   const navType = useNavigationType()
   // Transmis à la fiche : elle sait ainsi qu'on vient de CE fil, et son lien
   // « ← Compétitions » peut revenir en arrière au lieu d'ouvrir une page neuve.
@@ -96,6 +99,15 @@ export default function CompetitionRibbon({
   }
   if (anchorIdx === -1) anchorIdx = states.lastIndexOf('upcoming')
   if (anchorIdx === -1) anchorIdx = 0
+  // Ce que le défilement initial laisse AU-DESSUS de l'écran : sans l'annoncer, on
+  // arrive sur un événement puis le passé, et on croit la saison finie après lui.
+  const aheadCount = timeline
+    ? rows.filter((r, i) => i < anchorIdx && states[i] !== 'past' && !r.cancelled).length
+    : 0
+  // Un écran vers le haut, et non le sommet : les dates suivantes sont juste là.
+  const showAhead = () => window.scrollBy({
+    top: -window.innerHeight * 0.75, behavior: reducedMotion() ? 'instant' : 'smooth',
+  })
 
   // Le fil est chronologique et continu ; c'est le défilement initial qui place
   // le visiteur sur « maintenant ». Sans ça il atterrirait sur la plus ancienne
@@ -117,8 +129,10 @@ export default function CompetitionRibbon({
     // titres d'année et le repère du jour sont aussi des <li> du ruban.
     if (!el || el === el.parentElement?.querySelector(':scope > [data-row]')) return
     // Une ligne ouverte peut dépasser l'écran : on la cale par le HAUT (marge dans
-    // le CSS), la centrer cacherait sa date.
-    el.scrollIntoView({ block: el.hasAttribute('data-next') ? 'start' : 'center', behavior: 'instant' })
+    // le CSS), la centrer cacherait sa date. Le repère « n autres à venir », posé
+    // juste au-dessus d'elle, doit rester à l'écran : c'est lui qu'on cale.
+    if (el.hasAttribute('data-next')) (aheadRef.current || el).scrollIntoView({ block: 'start', behavior: 'instant' })
+    else el.scrollIntoView({ block: 'center', behavior: 'instant' })
   }, [timeline, navType])
 
   return (
@@ -211,6 +225,28 @@ export default function CompetitionRibbon({
           </span>
         )
         const delay = isNext && !isLive ? countdown(c, now) : null
+        // L'affiche, ou le panneau de date qui en tient lieu. Sans affiche, il passe
+        // AVANT le texte (ici et à l'écran sur mobile) : la date ouvre chaque ligne.
+        const panel = isNext && (
+          <span className={styles.poster}>
+            {/* Le scotch tient l'affiche ET porte le délai : un seul objet. */}
+            <span className={styles.tape}>
+              <span>
+                {isLive
+                  ? <><span className={styles.liveDot} aria-hidden="true" />{t.live}</>
+                  : t.countdown[delay.unit].replace('{n}', delay.n)}
+              </span>
+            </span>
+            <RemoteLogo
+              path={c.poster_path}
+              className={styles.sheet}
+              imgClassName={styles.sheetImg}
+              emptyClassName={styles.blank}
+              eager
+              fallback={when}
+            />
+          </span>
+        )
         // Le titre d'année coiffe ses lignes : « 2027 » au-dessus des lignes de
         // 2027. Le repère « aujourd'hui » appartient à l'année en cours : posé
         // SOUS son titre quand la première ligne passée est de cette année-là,
@@ -237,6 +273,14 @@ export default function CompetitionRibbon({
           {firstPast && !todayInYear && todayItem(false)}
           {timeline && newYear && yearItem(year)}
           {firstPast && todayInYear && todayItem(false)}
+          {i === anchorIdx && aheadCount > 0 && (
+            <li className={styles.ahead} ref={aheadRef}>
+              <button type="button" onClick={showAhead}>
+                <Icon name="arrow-up" size={14} />
+                {aheadCount > 1 ? t.aheadMany.replace('{n}', aheadCount) : t.aheadOne}
+              </button>
+            </li>
+          )}
           <li
             data-row=""
             data-next={isNext ? '' : undefined}
@@ -251,6 +295,7 @@ export default function CompetitionRibbon({
               c.cancelled && styles.cancelled,
               compact && styles.compact,
               isNext && styles.next,
+              isNext && !c.poster_path && styles.noPoster,
             ].filter(Boolean).join(' ')}
           >
             <Link to={toPath(c)} state={{ from: pathname }} className={styles.row}>
@@ -265,6 +310,7 @@ export default function CompetitionRibbon({
               emptyClassName={styles.nodeEmpty}
               fallback={<span className={styles.logoFallback} aria-hidden="true">{[...c.name].slice(0, 2).join('')}</span>}
             />
+            {!c.poster_path && panel}
             <span className={styles.card}>
               {/* Prochain rendez-vous sans affiche : la date est sur le panneau. */}
               {(!isNext || c.poster_path) && when}
@@ -295,26 +341,7 @@ export default function CompetitionRibbon({
                 </span>
               )}
             </span>
-            {isNext && (
-              <span className={styles.poster}>
-                {/* Le scotch tient l'affiche ET porte le délai : un seul objet. */}
-                <span className={styles.tape}>
-                  <span>
-                    {isLive
-                      ? <><span className={styles.liveDot} aria-hidden="true" />{t.live}</>
-                      : t.countdown[delay.unit].replace('{n}', delay.n)}
-                  </span>
-                </span>
-                <RemoteLogo
-                  path={c.poster_path}
-                  className={styles.sheet}
-                  imgClassName={styles.sheetImg}
-                  emptyClassName={styles.blank}
-                  eager
-                  fallback={when}
-                />
-              </span>
-            )}
+            {c.poster_path && panel}
             </Link>
           </li>
           {tailYearMark && yearItem(thisYear)}

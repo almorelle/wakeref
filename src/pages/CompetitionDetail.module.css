@@ -10,28 +10,6 @@
    La fiche est atteinte par lien direct (WhatsApp, story Instagram) : tout ce
    qu'il faut pour se situer tient ici, sans être passé par le fil. */
 .masthead { padding: .5rem 0 1.5rem; border-bottom: 1px dotted var(--c-rule); }
-.when {
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--c-muted);
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  /* Pas de `gap` : les segments de date portent déjà leurs espaces, une
-     gouttière s'y serait ajoutée et la date s'affichait « 12–14   juin   2026 ».
-     L'écart avant « dates à venir » est porté par la marge du seul `.fuzzy`. */
-}
-.fuzzy { margin-left: 8px; }
-.fuzzy {
-  font-weight: 400;
-  letter-spacing: .04em;
-  text-transform: none;
-  color: var(--c-faint);
-  font-size: 11.5px;
-}
 .title {
   font-family: var(--font-title);
   font-weight: 400;
@@ -43,30 +21,6 @@
   margin-top: 8px;
 }
 .struck { text-decoration: line-through; color: var(--c-muted); }
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 7px;
-  font-size: 14px;
-  color: var(--c-muted);
-  margin-top: 10px;
-}
-.meta > span + span::before { content: "\00b7"; margin-right: 7px; color: var(--c-faint); }
-.liveTag {
-  color: var(--c-accent);
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  font-size: 11px;
-}
-.dot {
-  display: inline-block;
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--c-accent);
-  margin-right: 6px;
-}
 .cancelledTag {
   color: var(--c-danger);
   font-weight: 700;
@@ -74,8 +28,21 @@
   text-transform: uppercase;
   font-size: 11px;
 }
-.tour { font-size: 13.5px; color: var(--c-muted); margin-top: 10px; }
-.tour a { border-bottom: 1px solid var(--c-rule); }
+/* ══════════════ En-tête et liens ══════════════
+   Compétition et camp : `EventHeader` (texte, affiche) puis la section des liens.
+   Sur grand écran, l'affiche tient la colonne de droite le long des deux ; sans
+   affiche, une seule colonne. */
+.layout { padding-top: 1.1rem; border-bottom: 1px dotted var(--c-rule); }
+.layout:last-child { border-bottom: 0; }
+.layout > .section { margin-top: 1.75rem; border-top: 1px dotted var(--c-rule); }
+@media (min-width: 900px) {
+  .withPoster {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 34%, 340px);
+    grid-template-rows: auto 1fr;
+    column-gap: 56px;
+  }
+}
 
 /* ══════════════ Sections ══════════════ */
 .section { padding: 1.75rem 0; border-bottom: 1px dotted var(--c-rule); }
@@ -108,13 +75,13 @@
   font-size: 14.5px;
 }
 /* L'écart entre un lien présent et un lien « à venir » doit se voir sans lire
-   la mention : le présent se pose sur un fond teinté, l'absent
-   s'estompe — sauf sa mention « à venir » et le ruban du parc, qui restent des
-   informations lisibles. */
+   la mention : le présent se pose sur un fond teinté, l'absent n'a pas de fond
+   et seule son icône s'estompe. Ses mots restent lisibles (AA) : « Inscription,
+   à venir » est une information. */
 .linkOn a { color: var(--c-text); background: var(--c-surface); }
-.linkOn a:hover { color: var(--c-accent); }
-.linkOff > span { color: var(--c-faint); }
-.linkOff > span > :not(.tbd):not(.tape) { opacity: .5; }
+.linkOn a:hover { color: var(--c-accent-ink); }
+.linkOff > span { color: var(--c-muted); }
+.linkOff > span > svg { opacity: .5; }
 .tbd {
   margin-left: auto;
   font-style: normal;
@@ -122,9 +89,12 @@
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: var(--c-faint);
+  color: var(--c-muted);
 }
 .ext { margin-left: auto; color: var(--c-faint); flex-shrink: 0; }
+/* Une mention devant l'icône occupe déjà l'espace libre. */
+.tbd { text-align: right; }
+.tbd + .ext { margin-left: 0; }
 
 /* ══════════════ Autres compétitions ══════════════ */
 .siblings a {
@@ -134,7 +104,7 @@
   padding: .7rem 0;
   font-size: 14.5px;
 }
-.siblings a:hover { color: var(--c-accent); }
+.siblings a:hover { color: var(--c-accent-ink); }
 .sibWhen {
   font-size: 11px;
   font-weight: 700;
@@ -161,32 +131,6 @@
 }
 
 
-/* ══════════════ L'affiche ══════════════
-   Dans son format d'origine : on ne connaît pas le ratio de ce que produit un
-   organisateur, donc `contain` et une hauteur plafonnée — jamais de recadrage
-   qui couperait un titre ou un logo. */
-.posterWrap {
-  display: flex;
-  justify-content: flex-start;
-  margin-bottom: 1.5rem;
-}
-.poster {
-  /* Boîte réservée avant décodage : l'affiche est le plus grand élément de la
-     page et se trouve au-dessus du titre — sans hauteur minimale, tout le
-     contenu sautait à son arrivée. */
-  min-height: 260px;
-  max-width: min(100%, 340px);
-  max-height: 460px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  border: 1px solid var(--c-rule);
-}
-
-/* Le mois prend l'accent, comme dans le fil. */
-.month { color: var(--c-accent); }
-.when > span { white-space: pre; }
-
 /* ══════════════ Liens d'action ══════════════
    Ce qui se fait pendant la compétition — suivre le live, s'inscrire — passe
    devant. Trois tuiles au lieu de six lignes identiques : la hiérarchie se voit
@@ -212,9 +156,10 @@
   height: 100%;
 }
 .onNow a { color: var(--c-text); border-color: var(--c-text); background: var(--c-surface); }
-.onNow a:hover { color: var(--c-accent); border-color: var(--c-accent); }
-.offNow > span { color: var(--c-faint); border: 1px dashed var(--c-border2); }
-.offNow > span > :not(.tbd) { opacity: .5; }
+.onNow a:hover { color: var(--c-accent-ink); border-color: var(--c-accent); }
+/* Deux classes : la règle doit l'emporter sur `.primary > li > span`. */
+.primary > .offNow > span { color: var(--c-muted); border: 1px dashed var(--c-rule); }
+.offNow > span > svg { opacity: .5; }
 
 /* ══════════════ Vidéos ══════════════ */
 .videos {
@@ -222,10 +167,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 14px;
-}
-
-@media (max-width: 560px) {
-  .poster { max-width: 100%; max-height: 380px; }
 }
 
 /* ══════════════ Appartenance ══════════════
@@ -271,50 +212,6 @@ a.affilItem:hover { color: var(--c-accent); }
 }
 a:hover > .tapeSmall { transform: rotate(0deg); }
 
-/* Le nom du parc prend l'accent, comme le crédit d'auteur·ice sur la couverture. */
-.tape {
-  display: inline-block;
-  background: #fff;
-  color: #c43d8c;
-  padding: 4px 9px 3px;
-  margin-left: 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-align: center;
-  transform: rotate(-1.8deg);
-  clip-path: var(--tape-clip-alt);
-  filter: var(--tape-shadow);
-  transition: transform var(--t-fast), color var(--t-fast);
-}
-a:hover > .tape { color: #8f2a64; transform: rotate(0deg); }
-
-
-/* Sur écran étroit, le libellé et le ruban ne tiennent plus côte à côte. Plutôt
-   que de repousser l'icône vers le bas — ce qui étirait la ligne et donnait un
-   pictogramme flottant loin de son libellé — le ruban sort du flux : il est
-   POSÉ sur la ligne, comme un autocollant, et déborde sur ses voisines. La
-   hauteur de la rangée ne bouge donc plus.
-
-   Il reste opaque et au-dessus : c'est ce qui fait lire l'objet comme collé, et
-   non comme un bloc inséré. */
-@media (max-width: 620px) {
-  .links li { position: relative; }
-  .tape {
-    position: absolute;
-    right: calc(30px + .8rem); /* la place de l'icône « lien externe », plus le retrait de la ligne */
-    top: 50%;
-    margin: 0;
-    /* Assez étroit pour ne pas recouvrir le libellé du lien : le ruban déborde
-       verticalement, sur les rangées voisines, mais laisse lire ce qu'il
-       accompagne. */
-    max-width: 47%;
-    z-index: 2;
-    transform: translateY(-50%) rotate(-1.8deg);
-  }
-  a:hover > .tape { transform: translateY(-50%) rotate(0deg); }
-}
-
 /* La fédération et le circuit, vus de l'intérieur du site. Posés sous le bloc
    d'affiliation et non dedans : ce dernier ne contient que des liens sortants,
    et une destination interne au milieu se serait lue comme l'un d'eux. Même
@@ -329,12 +226,13 @@ a:hover > .tape { color: #8f2a64; transform: rotate(0deg); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 32px;   /* cible tactile */
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
-  color: var(--c-accent);
+  color: var(--c-accent-ink);
   border-bottom: 1px solid transparent;
 }
 .innerLink:hover,
-.innerLink:focus-visible { border-bottom-color: var(--c-accent); }
+.innerLink:focus-visible { border-bottom-color: var(--c-accent-ink); }

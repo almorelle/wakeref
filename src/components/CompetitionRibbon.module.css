@@ -208,6 +208,9 @@
 /* Le passé (et l'annulé, qui n'aura pas lieu) : encre retirée, sans descendre
    sous le contraste AA. */
 .past .when, .past .name { color: var(--c-muted); }
+/* Le magenta des mois est réservé à ce qui vient : dans le passé, il attirait
+   autant que les dates à venir. */
+.past .month { color: inherit; }
 .past .node { opacity: .62; }
 
 /* ══════════════ Le prochain rendez-vous ══════════════
@@ -297,6 +300,28 @@
 .year:first-child { margin-top: .25rem; }
 /* Le repère du jour est lui aussi une entrée du ruban, entre deux lignes. */
 .todayMark { margin: .9rem 0 .1rem; text-align: center; }
+/* « n autres à venir » : ce que l'arrivée sur le prochain événement laisse
+   au-dessus. `scroll-margin-top` : la place de l'étiquette d'année collante. */
+.ahead { position: relative; margin: .3rem 0 0; text-align: center; scroll-margin-top: 2.5rem; }
+.ahead button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 13px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-text);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.ahead button:active { color: var(--c-accent-ink); }
+@media (hover: hover) { .ahead button:hover { color: var(--c-accent-ink); } }
+.ahead + .next { padding-top: 1.7rem; }
 /* Une étiquette, pas un bandeau : fond papier et filet pointillé (celui de la
    ligne de temps), pour qu'elle se lise comme un objet posé quand des cartes
    passent dessous. */
@@ -415,7 +440,7 @@
   /* Alignés à gauche, sans décalage : `translateX(-50%)` s'appliquait au bloc
      pleine largeur et non à l'étiquette, ce qui projetait le repère à 220px
      hors de l'écran. */
-  .year, .todayMark { text-align: left; margin-left: 0; }
+  .year, .todayMark, .ahead { text-align: left; margin-left: 0; }
   .name { font-size: clamp(18px, 5vw, 22px); }
   .when { font-size: 40px; }
   .left .withPrints { flex-direction: row; }
@@ -432,6 +457,10 @@
     max-width: 340px;
     transform: rotate(-1.2deg);
   }
+  /* Sans affiche, le panneau porte la date : il passe au-dessus du nom. */
+  .next.noPoster .row { row-gap: 1.25rem; }
+  .next.noPoster .poster { grid-row: 1; }
+  .next.noPoster .card { grid-row: 2; }
   .blank .when { font-size: clamp(64px, 22vw, 92px); }
 }
 
