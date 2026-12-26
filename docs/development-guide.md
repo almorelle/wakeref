@@ -38,7 +38,7 @@ No migration framework — the schema lives in SQL files run against Supabase.
 
 ## 4. Admin account
 
-**Disable sign-ups first** (Authentication → Sign In / Providers): the admin policies only check `authenticated`, so any account that can sign up can write. Then create the single admin in Supabase → **Authentication → Users → Add user**. It is the only account that can mutate content (the `authenticated`-role policies).
+**Disable sign-ups first** (Authentication → Sign In / Providers): nobody but the admin needs an account. Then create the single admin in Supabase → **Authentication → Users → Add user**. Then add it to `private.admins` (`recovery.md`, « Inscrire l'admin »): without that row it signs in but cannot write.
 
 ## 5. Run, build, preview
 

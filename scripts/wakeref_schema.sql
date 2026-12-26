@@ -1,6 +1,12 @@
 -- WARNING: This schema is for context only and is not meant to be run.
 -- Table order and constraints may not be valid for execution.
 
+-- Comptes admin, lus par private.is_admin() (migration 0040). Schéma non exposé par l'API.
+CREATE TABLE private.admins (
+                                     user_id uuid NOT NULL,
+                                     created_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     CONSTRAINT admins_pkey PRIMARY KEY (user_id)
+);
 CREATE TABLE public.categories (
                                    id integer NOT NULL DEFAULT nextval('categories_id_seq'::regclass),
                                    name text NOT NULL UNIQUE,

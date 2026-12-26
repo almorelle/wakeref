@@ -57,7 +57,7 @@ Vendor chunking (`build.rolldownOptions.advancedChunks` — Vite 8 / rolldown, *
 ## Supabase deployment pieces
 
 1. **Schema:** a new project is restored from a backup with `scripts/restore.sh` ([recovery.md](./recovery.md)) — `wakeref_post_restore.sql` fails on an empty project. On an existing database, apply new `scripts/migrations/NNNN-*.sql` files by hand, in order.
-2. **Admin user:** comes with the backup; otherwise Authentication → Users. **Sign-ups must be disabled** (Authentication → Sign In / Providers): any signed-in account gets the admin's write access.
+2. **Admin user:** comes with the backup; otherwise Authentication → Users. **Sign-ups must be disabled** (Authentication → Sign In / Providers): the admin policies no longer depend on it (`private.is_admin()`), but nobody else needs an account. An account created by hand must be added to `private.admins`: see `recovery.md`, « Inscrire l'admin ».
 3. **Edge Functions + secrets:**
    ```bash
    npx supabase functions deploy send-contact --project-ref <ref>

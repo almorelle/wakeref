@@ -21,7 +21,7 @@ Tout va dans un bucket Google Cloud Storage privé, à Paris. Rien n'est gardé 
 
 **La base**, dans `gs://<bucket>/backups/backup_AAAA-MM-JJ.tar.gz`, effacée au bout d'un an :
 
-- `public.sql` : tout le schéma `public`, données, policies **et droits** ;
+- `public.sql` : les schémas `public` et `private` (la liste des admins), données, policies **et droits** ;
 - `auth.sql` : le compte admin (`auth.users`, `auth.identities`).
 
 **Les fichiers** du bucket Supabase `videos` (vidéos, affiches, logos, photos, miniatures), dans `gs://<bucket>/videos/…`, aux mêmes chemins. Seuls les fichiers nouveaux ou de taille différente sont transférés, et un fichier effacé sur Supabase **reste** dans la copie.
@@ -131,17 +131,17 @@ unset TARGET_DB_URL
 
 Le script refuse une base qui a déjà des tables et charge tout en une transaction : en cas d'erreur, la cible reste vide. Il recrée aussi le bucket `videos`, puis vérifie le nombre de lignes, la RLS, les vues et les droits d'`anon`. Ne pas mettre en ligne s'il signale un écart.
 
-Si l'échec vient de `auth.sql`, relancer avec `--sans-auth` et créer le compte admin à la main (**Authentication → Users**).
+Si l'échec vient de `auth.sql`, relancer avec `--sans-auth` et créer le compte admin à la main (**Authentication → Users**), puis [l'inscrire](#inscrire-ladmin).
 
 Ne pas lancer `wakeref_post_restore.sql` ensuite : l'archive contient déjà tout.
 
 ### Finir la remise en service
 
-- [ ] **Fermer les inscriptions** : Authentication → Sign In / Providers → désactiver « Allow new users to sign up ». À faire en premier : tout compte connecté a les droits d'écriture de l'admin. Vérifier que cette commande affiche `true` :
+- [ ] **Fermer les inscriptions** : Authentication → Sign In / Providers → désactiver « Allow new users to sign up ». Personne d'autre que l'admin n'a besoin d'un compte. Vérifier que cette commande affiche `true` :
   ```bash
   curl -s "https://<ref>.supabase.co/auth/v1/settings?apikey=<clé anon>" | grep -o '"disable_signup":[a-z]*'
   ```
-- [ ] Se connecter à `/admin/login`.
+- [ ] Se connecter à `/admin/login` et enregistrer une fiche. Si l'écriture est refusée : [Inscrire l'admin](#inscrire-ladmin).
 - [ ] **Fichiers Storage** : les recopier dans `videos`, voir [Reprendre des fichiers](#reprendre-des-fichiers).
 - [ ] **Edge Functions et secrets** :
   ```bash
@@ -158,6 +158,16 @@ Ne pas lancer `wakeref_post_restore.sql` ensuite : l'archive contient déjà tou
 - [ ] **GitHub** : secrets `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` et variable `SUPABASE_S3_REGION`, puis `gh workflow run backup.yml` et vérifier qu'il passe.
 - [ ] Contrôler le site : catalogue, une figure avec vidéo, agendas, envoi d'une proposition (e-mail reçu).
 
+### Inscrire l'admin
+
+Être connecté ne suffit pas : le compte doit figurer dans `private.admins`. La sauvegarde contient cette ligne ; elle ne manque, ou ne pointe vers un ancien identifiant, que si le compte a été créé à la main. Dans l'éditeur SQL :
+
+```sql
+delete from private.admins;
+insert into private.admins (user_id) select id from auth.users where email = '<e-mail admin>';
+select count(*) from private.admins;  -- doit afficher 1
+```
+
 ## Anciennes sauvegardes
 
 Les `.sql.gz` (avant le changement de format du 2026-12-25) sont des dumps complets, sans les droits. `restore.sh local` les lit directement, ce qui suffit pour reprendre des lignes. Pour un projet neuf, les convertir :
@@ -173,7 +183,7 @@ C=wakeref-restauration
 docker exec -i $C psql -U postgres -q -v ON_ERROR_STOP=1 < scripts/wakeref_post_restore.sql
 
 # 3. Refaire une archive au format actuel, sans le compte admin.
-docker exec $C pg_dump -U postgres --no-owner --schema=public postgres \
+docker exec $C pg_dump -U postgres --no-owner --schema=public --schema=private postgres \
   | sed -E -e '/^CREATE SCHEMA public;$/d' \
            -e '/^ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin /d' \
            -e '/EXECUTE FUNCTION supabase_functions\.http_request\(/d' > public.sql
@@ -182,7 +192,7 @@ tar -czf converti.tar.gz public.sql auth.sql && rm public.sql auth.sql
 docker rm -f $C
 ```
 
-Puis `scripts/restore.sh neuf converti.tar.gz --sans-auth`. Avec ces dumps, `post_restore` échoue tant que les migrations manquantes ne sont pas passées.
+Puis `scripts/restore.sh neuf converti.tar.gz --sans-auth`, et [inscrire l'admin](#inscrire-ladmin). Avec ces dumps, `post_restore` échoue tant que les migrations manquantes ne sont pas passées.
 
 ## Installer la sauvegarde
 

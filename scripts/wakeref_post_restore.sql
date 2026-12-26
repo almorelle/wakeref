@@ -919,6 +919,27 @@ alter table competitions        enable row level security;
 alter table competition_videos  enable row level security;
 alter table competition_submissions enable row level security;
 
+-- ── Qui est admin (migration 0040) ───────────────────────────────────────────
+-- Avant les policies, qui appellent is_admin(). Le compte lui-même n'est PAS
+-- inscrit ici : docs/recovery.md, « Inscrire l'admin ».
+create schema if not exists private;
+revoke all on schema private from public, anon;
+create table if not exists private.admins (
+  user_id     uuid        primary key,
+  created_at  timestamptz not null default now()
+);
+alter table private.admins enable row level security;
+revoke all on private.admins from public, anon, authenticated;
+create or replace function private.is_admin()
+returns boolean
+language sql stable security definer
+set search_path = '' as $$
+  select exists (select 1 from private.admins where user_id = (select auth.uid()));
+$$;
+revoke execute on function private.is_admin() from public, anon;
+grant usage   on schema private              to authenticated;
+grant execute on function private.is_admin() to authenticated;
+
 -- Supprime les policies existantes avant de les recréer
 drop policy if exists "Lecture publique categories"    on categories;
 drop policy if exists "Lecture publique figures"       on figures;
@@ -942,64 +963,64 @@ create policy "Lecture publique categories"    on categories    for select using
 create policy "Lecture publique figures"       on figures       for select using (published = true);
 create policy "Lecture publique prerequisites" on prerequisites for select using (true);
 create policy "Lecture publique videos"        on videos        for select using (takedown_requested = false);
--- auth.role() encapsulé dans un sous-select : évalué une seule fois par
+-- is_admin() encapsulé dans un sous-select : évalué une seule fois par
 -- requête (initplan) au lieu d'une fois par ligne.
-create policy "Ecriture admin figures"         on figures       for all using ((select auth.role())='authenticated') with check ((select auth.role())='authenticated');
-create policy "Ecriture admin categories"      on categories    for all using ((select auth.role())='authenticated') with check ((select auth.role())='authenticated');
-create policy "Ecriture admin prerequisites"   on prerequisites for all using ((select auth.role())='authenticated') with check ((select auth.role())='authenticated');
-create policy "Ecriture admin videos"          on videos        for all using ((select auth.role())='authenticated') with check ((select auth.role())='authenticated');
+create policy "Ecriture admin figures"         on figures       for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Ecriture admin categories"      on categories    for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Ecriture admin prerequisites"   on prerequisites for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "Ecriture admin videos"          on videos        for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
 create policy "Insertion publique takedown"    on takedown_requests for insert with check (true);
-create policy "Lecture admin takedown"         on takedown_requests for select using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin takedown"         on takedown_requests for select to authenticated using ((select private.is_admin()));
 create policy "Soumission publique"            on video_submissions for insert with check (true);
-create policy "Lecture admin soumissions"      on video_submissions for select using ((select auth.role()) = 'authenticated');
-create policy "Mise à jour admin soumissions"  on video_submissions for update using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin soumissions"      on video_submissions for select to authenticated using ((select private.is_admin()));
+create policy "Mise à jour admin soumissions"  on video_submissions for update to authenticated using ((select private.is_admin()));
 create policy "Insertion publique compositions" on compositions for insert with check (true);
-create policy "Lecture admin compositions"      on compositions for select using ((select auth.role()) = 'authenticated');
-create policy "Suppression admin compositions"  on compositions for delete using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin compositions"      on compositions for select to authenticated using ((select private.is_admin()));
+create policy "Suppression admin compositions"  on compositions for delete to authenticated using ((select private.is_admin()));
 -- figure_views : pas d'accès direct anon (écritures/top via RPC security definer) ; lecture admin seule.
-create policy "Lecture admin figure_views"      on figure_views  for select using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin figure_views"      on figure_views  for select to authenticated using ((select private.is_admin()));
 -- page_views : même règle que figure_views. page_routes est une nomenclature,
 -- lisible par tous — la RPC d'écriture s'en sert.
 drop policy if exists "Lecture admin page_views" on page_views;
-create policy "Lecture admin page_views"        on page_views    for select using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin page_views"        on page_views    for select to authenticated using ((select private.is_admin()));
 drop policy if exists "Lecture publique page_routes" on page_routes;
 create policy "Lecture publique page_routes"    on page_routes   for select using (true);
 drop policy if exists "Lecture admin competition_views" on competition_views;
-create policy "Lecture admin competition_views" on competition_views for select using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin competition_views" on competition_views for select to authenticated using ((select private.is_admin()));
 -- judge_runs : accès admin total ; pas de policy anon (l'anon lit via les RPC story 2.2).
 drop policy if exists "Ecriture admin judge_runs" on judge_runs;
-create policy "Ecriture admin judge_runs"       on judge_runs    for all using ((select auth.role()) = 'authenticated') with check ((select auth.role()) = 'authenticated');
+create policy "Ecriture admin judge_runs"       on judge_runs    for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
 -- parcours : écriture + liste admin ; l'anon lit un parcours par son code via get_parcours().
 drop policy if exists "Lecture admin parcours"     on parcours;
 drop policy if exists "Insertion admin parcours"   on parcours;
 drop policy if exists "Maj admin parcours"         on parcours;
 drop policy if exists "Suppression admin parcours" on parcours;
-create policy "Lecture admin parcours"     on parcours for select using ((select auth.role()) = 'authenticated');
-create policy "Insertion admin parcours"   on parcours for insert with check ((select auth.role()) = 'authenticated');
-create policy "Maj admin parcours"         on parcours for update using ((select auth.role()) = 'authenticated');
-create policy "Suppression admin parcours" on parcours for delete using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin parcours"     on parcours for select to authenticated using ((select private.is_admin()));
+create policy "Insertion admin parcours"   on parcours for insert to authenticated with check ((select private.is_admin()));
+create policy "Maj admin parcours"         on parcours for update to authenticated using ((select private.is_admin()));
+create policy "Suppression admin parcours" on parcours for delete to authenticated using ((select private.is_admin()));
 -- competitions : lecture publique des seules fiches publiées ; écriture admin.
 drop policy if exists "Lecture publique competitions"       on competitions;
 drop policy if exists "Ecriture admin competitions"         on competitions;
 drop policy if exists "Lecture publique competition_videos" on competition_videos;
 drop policy if exists "Ecriture admin competition_videos"   on competition_videos;
 create policy "Lecture publique competitions" on competitions for select using (published = true);
-create policy "Ecriture admin competitions"   on competitions for all
-  using ((select auth.role()) = 'authenticated') with check ((select auth.role()) = 'authenticated');
+create policy "Ecriture admin competitions"   on competitions for all to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
 -- Une vidéo n'est lisible que si sa compétition l'est : sans ce garde-fou, les
 -- liens d'une fiche non publiée resteraient exposés à l'anon.
 create policy "Lecture publique competition_videos" on competition_videos for select
   using (exists (select 1 from competitions c where c.id = competition_videos.competition_id and c.published = true));
-create policy "Ecriture admin competition_videos" on competition_videos for all
-  using ((select auth.role()) = 'authenticated') with check ((select auth.role()) = 'authenticated');
+create policy "Ecriture admin competition_videos" on competition_videos for all to authenticated
+  using ((select private.is_admin())) with check ((select private.is_admin()));
 -- competition_submissions : l'anon écrit et ne lit rien — une boîte publique
 -- lisible deviendrait un mur d'affichage pour le premier spammeur venu.
 drop policy if exists "Soumission publique competitions"      on competition_submissions;
 drop policy if exists "Lecture admin competition_submissions" on competition_submissions;
 drop policy if exists "Maj admin competition_submissions"     on competition_submissions;
 create policy "Soumission publique competitions"      on competition_submissions for insert with check (true);
-create policy "Lecture admin competition_submissions" on competition_submissions for select using ((select auth.role()) = 'authenticated');
-create policy "Maj admin competition_submissions"     on competition_submissions for update using ((select auth.role()) = 'authenticated');
+create policy "Lecture admin competition_submissions" on competition_submissions for select to authenticated using ((select private.is_admin()));
+create policy "Maj admin competition_submissions"     on competition_submissions for update to authenticated using ((select private.is_admin()));
 
 
 -- ────────────────────────────────────────────────────────────
@@ -1026,16 +1047,16 @@ drop policy if exists "Delete admin seulement"  on storage.objects;
 -- `/object/public/…` sans policy) : il sert à LISTER. Ouvert à anon, il livrait
 -- le nom de chaque fichier, brouillons compris. Réservé à l'admin (migration 0025).
 create policy "Lecture admin seulement"
-  on storage.objects for select
-  using (bucket_id = 'videos' and (select auth.role()) = 'authenticated');
+  on storage.objects for select to authenticated
+  using (bucket_id = 'videos' and (select private.is_admin()));
 
 create policy "Upload admin seulement"
-  on storage.objects for insert
-  with check (bucket_id = 'videos' and (select auth.role()) = 'authenticated');
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'videos' and (select private.is_admin()));
 
 create policy "Delete admin seulement"
-  on storage.objects for delete
-  using (bucket_id = 'videos' and (select auth.role()) = 'authenticated');
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'videos' and (select private.is_admin()));
 
 -- ────────────────────────────────────────────────────────────
 -- 8. GRANTS
@@ -1152,9 +1173,9 @@ drop policy if exists "Ecriture admin camps"   on public.camps;
 create policy "Lecture publique camps"
   on public.camps for select using (published = true);
 create policy "Ecriture admin camps"
-  on public.camps for all
-  using ((select auth.role()) = 'authenticated')
-  with check ((select auth.role()) = 'authenticated');
+  on public.camps for all to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 grant select on public.camps to anon, authenticated;
 grant insert, update, delete on public.camps to authenticated;
@@ -1204,9 +1225,9 @@ create policy "Lecture publique camp_coaches"
   on public.camp_coaches for select
   using (exists (select 1 from public.camps c where c.id = camp_id and c.published));
 create policy "Ecriture admin camp_coaches"
-  on public.camp_coaches for all
-  using ((select auth.role()) = 'authenticated')
-  with check ((select auth.role()) = 'authenticated');
+  on public.camp_coaches for all to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 -- Un coach n'est public que par un camp publié : une fiche préparée d'avance,
 -- ou liée à un brouillon, reste invisible.
@@ -1218,9 +1239,9 @@ create policy "Lecture publique coaches"
      where cc.coach_id = coaches.id and c.published
   ));
 create policy "Ecriture admin coaches"
-  on public.coaches for all
-  using ((select auth.role()) = 'authenticated')
-  with check ((select auth.role()) = 'authenticated');
+  on public.coaches for all to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 grant select on public.coaches, public.camp_coaches to anon, authenticated;
 grant insert, update, delete on public.coaches, public.camp_coaches to authenticated;
@@ -1289,9 +1310,9 @@ create policy "Lecture publique parks"
     or exists (select 1 from public.camps c where c.park_id = parks.id and c.published)
   );
 create policy "Ecriture admin parks"
-  on public.parks for all
-  using ((select auth.role()) = 'authenticated')
-  with check ((select auth.role()) = 'authenticated');
+  on public.parks for all to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
 
 grant select on public.parks to anon, authenticated;
 grant insert, update, delete on public.parks to authenticated;
@@ -1353,9 +1374,9 @@ drop policy if exists "Maj admin camp_submissions"         on public.camp_submis
 create policy "Soumission publique camps"
   on public.camp_submissions for insert with check (true);
 create policy "Lecture admin camp_submissions"
-  on public.camp_submissions for select using ((select auth.role()) = 'authenticated');
+  on public.camp_submissions for select to authenticated using ((select private.is_admin()));
 create policy "Maj admin camp_submissions"
-  on public.camp_submissions for update using ((select auth.role()) = 'authenticated');
+  on public.camp_submissions for update to authenticated using ((select private.is_admin()));
 
 -- Grant PAR COLONNE pour l'anon (cf. 0019 et 0026) : il ne pose que les trois
 -- champs du formulaire, jamais created_at ni status.
@@ -1382,7 +1403,7 @@ alter table public.camp_views enable row level security;
 
 drop policy if exists "Lecture admin camp_views" on public.camp_views;
 create policy "Lecture admin camp_views" on public.camp_views
-  for select using ((select auth.role()) = 'authenticated');
+  for select to authenticated using ((select private.is_admin()));
 
 -- Une policy autorise des lignes, pas la table : sans ce grant, la RPC de
 -- lecture (qui n'est pas security definer) échoue en « permission denied ».
@@ -1443,7 +1464,7 @@ create index if not exists coach_views_day_idx on public.coach_views (day);
 alter table public.coach_views enable row level security;
 drop policy if exists "Lecture admin coach_views" on public.coach_views;
 create policy "Lecture admin coach_views" on public.coach_views
-  for select using ((select auth.role()) = 'authenticated');
+  for select to authenticated using ((select private.is_admin()));
 revoke all on public.coach_views from anon;
 grant select on public.coach_views to authenticated;
 

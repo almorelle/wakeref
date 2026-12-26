@@ -36,7 +36,7 @@ Four families: the **trick reference**, the **competitions agenda**, the **wake 
 | `judge_runs` | judging | Reference runs + official `solution` for `/entrainement-juge` | ❌ (2 RPCs) | ❌ |
 | `parcours` | judging | Competition courses shared with judges by short code | ❌ (`get_parcours`) | ❌ |
 
-All admin mutations run as the `authenticated` role (a single account).
+All admin mutations run as the `authenticated` role, by the single account listed in `private.admins`.
 
 ## Enumerated types
 
@@ -359,7 +359,7 @@ The `figures` columns plus:
 RLS is enabled on all 23 tables.
 
 - **Public SELECT:** `categories`, `prerequisites`, `page_routes` (all rows); `figures` (`published`); `videos` (`takedown_requested = false`); `competitions` (`published`); `competition_videos` (`exists` a published parent — without it, links of an unpublished comp would leak); `camps` (`published`); `camp_coaches` (published camp); `coaches` (linked to a published camp); `parks` (linked to a published competition or camp).
-- **Admin full access** (`for all using ((select auth.role()) = 'authenticated')` — the sub-select makes it an initplan, evaluated once per query): `figures`, `categories`, `prerequisites`, `videos`, `judge_runs`, `competitions`, `competition_videos`, `parks`, `camps`, `coaches`, `camp_coaches`; `parcours` via four per-command policies.
+- **Admin full access** (`for all to authenticated using ((select private.is_admin()))` — the sub-select makes it an initplan, evaluated once per query): `figures`, `categories`, `prerequisites`, `videos`, `judge_runs`, `competitions`, `competition_videos`, `parks`, `camps`, `coaches`, `camp_coaches`; `parcours` via four per-command policies.
 - **Public INSERT only:** `takedown_requests`, `video_submissions`, `compositions`, `competition_submissions`, `camp_submissions`. Admin gets SELECT (+ UPDATE on the three submission boxes, DELETE on compositions).
 - **Admin SELECT only:** `figure_views`, `page_views`, `competition_views`, `camp_views`, `coach_views`.
 - **No `anon` policy at all:** `judge_runs`, `parcours` — public reads only through `security definer` RPCs.

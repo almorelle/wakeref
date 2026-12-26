@@ -105,6 +105,8 @@ Two languages: `fr` (default) and `en`. Language is persisted to `localStorage` 
 
 Admin-only auth via Supabase email/password. `useAuth` (`src/hooks/useAuth.js`) wraps `supabase.auth` and exposes `{ session, loading, signIn, signOut }`.
 
+**Being signed in is not being admin** (migration `0040`): every admin policy, Storage included, is `to authenticated` and tests `(select private.is_admin())`, i.e. a row in `private.admins`. A new admin policy must do the same, never `auth.role() = 'authenticated'`. A `security definer` function bypasses RLS: an admin-only one must check `private.is_admin()` itself. The `private` schema is part of the backup (`backup.yml`), since a dump without it does not restore.
+
 `AdminLayout` (`src/pages/admin/AdminLayout.jsx`) guards all `/admin/*` routes — redirects unauthenticated users to `/admin/login`.
 
 ### Routing

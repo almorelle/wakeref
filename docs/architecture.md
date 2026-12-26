@@ -102,7 +102,7 @@ Two house models on Hugging Face, loaded at runtime: `almorelle/whisper-wakeref-
 No app server, so **PostgreSQL RLS + grants are the security boundary** — and both are needed (a policy decides rows, a grant decides the table; `figure_views` once had the first without the second on the live DB).
 
 - `anon` reads published content (`figures`, `competitions`, `camps`; competition videos, coaches and parks through a published event; non-takedown `videos`, `categories`, `prerequisites`, `page_routes`) and inserts into the four inboxes and `compositions` (column-scoped, rate-limited). It may execute the public RPCs: search, home rows, five view trackers, `get_composition`, `get_parcours`, `list_judge_runs`, `get_judge_run_solution`.
-- `authenticated` (the single admin) gets full CRUD on content, via policies `(select auth.role()) = 'authenticated'` (sub-select = evaluated once per query).
+- `authenticated` (the single admin) gets full CRUD on content, via policies `to authenticated using ((select private.is_admin()))` (sub-select = evaluated once per query). `is_admin()` looks the account up in `private.admins`, a schema the API does not expose; being signed in is not enough (migration 0040).
 - **`judge_runs` and `parcours` have no `anon` policy** — public access only through `security definer` RPCs.
 - **Stats RPCs are invoker + `authenticated`-only**, so the counters' admin-only RLS still applies.
 - **Storage:** public bucket reads, but listing (`storage.objects` SELECT), upload and delete are admin-only; 25 MB per file at the bucket.
@@ -147,6 +147,6 @@ Top-level folders: `project-overview.md`; pages, components and hooks: `componen
 6. **Values referenced by name, not by key.** Scoring grids reference figure slugs (`SCORING_SLUGS`, dev-only guard); tour logos and pages hang on `slugify(tour_name)` — renaming a tour detaches its logo until the file is renamed.
 7. **`competition_videos` saved by delete-then-insert without a transaction** — a network cut in between empties the list. Accepted while one admin edits; the fix is an RPC like `set_camp_coaches`, which already does it for camps.
 8. **Uploaded file type is not verified** (no magic-byte check); bounded by admin-only writes.
-9. **Admin rights rest on a dashboard setting.** Policies check `authenticated`, not a given account: re-enabling sign-ups would give every new account write access.
+9. **Admin rights rest on one row in `private.admins`** (migration 0040). An account missing from it signs in but can neither write nor read private data. New admin policies must call `private.is_admin()`, never test `authenticated`. Sign-ups stay disabled anyway: `authenticated` keeps table-wide INSERT on the public inboxes, without anon's column restrictions.
 10. **The database cannot be rebuilt without a backup.** The daily job is the only source of dumps, so a failing run must not be ignored. See `recovery.md`.
 11. **Two parallel grid implementations** (`compoGrids.js` and `France2026.jsx`'s `RAW_GRIDS`) — intentional, but a rules change must be applied twice.

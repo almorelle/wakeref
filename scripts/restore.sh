@@ -58,7 +58,7 @@ alter default privileges in schema public revoke all on functions from anon, aut
 SQL
 
 # Lignes attendues par table, comptées dans le dump lui-même.
-awk '/^COPY public\./ {t=$2; n=0; c=1; next}
+awk '/^COPY (public|private)\./ {t=$2; n=0; c=1; next}
      c && /^\\\.$/    {print t, n; c=0; next}
      c                {n++}' "$TMP/public.sql" > "$TMP/attendu.txt"
 [ -s "$TMP/attendu.txt" ] || stop "Aucune table du schéma public dans cette sauvegarde."
@@ -86,7 +86,13 @@ select format('anon peut écrire %s.%s', table_name, column_name) from informati
    and has_column_privilege('anon', format('public.%I', table_name)::regclass, column_name, 'insert')
 union all
 select 'anon ne peut pas lire ' || v from unnest(array['figures_full', 'figures_card']) v
- where not has_table_privilege('anon', 'public.' || v, 'select');
+ where not has_table_privilege('anon', 'public.' || v, 'select')
+union all
+-- Migration 0040. Une archive plus ancienne, chargée en local, n'a pas is_admin().
+select format('policy ouverte à tout compte connecté : %s « %s »', tablename, policyname) from pg_policies
+ where to_regprocedure('private.is_admin()') is not null
+   and schemaname in ('public', 'storage')
+   and concat(qual, with_check) like '%''authenticated''%';
 SQL
 
 # ── Connexion ────────────────────────────────────────────────────────────────
@@ -177,10 +183,20 @@ awk '/^-- 7\. STORAGE BUCKET/ {c=1} /^-- 8\. GRANTS/ {c=0} c' \
 [ "$(grep -c '^create policy' "$TMP/storage.sql")" = 3 ] \
   || stop "Section Storage introuvable ou modifiée dans wakeref_post_restore.sql."
 
-set -- --single-transaction -f /r/avant.sql -f /r/public.sql -f /r/storage.sql
+set -- --single-transaction -f /r/avant.sql -f /r/public.sql
 [ "$OPTION" = --sans-auth ] || set -- "$@" -f /r/auth.sql
+# Archive antérieure à la migration 0040 : ses policies donnent l'écriture à tout
+# compte connecté, et la section Storage appelle is_admin(). La migration passe
+# donc ici, après les comptes (elle inscrit l'admin), dans la même transaction.
+if ! grep -q '^CREATE TABLE private\.admins ' "$TMP/public.sql"; then
+  sed -E '/^(begin|commit);$/d' "$RACINE/scripts/migrations/0040-is-admin.sql" > "$TMP/is-admin.sql"
+  set -- "$@" -f /r/is-admin.sql
+fi
+set -- "$@" -f /r/storage.sql
 echo "… chargement"
 sql "$@" >/dev/null || stop "Échec : tout a été annulé, la cible est restée vide."
 verifier
+ADMINS=$(sql -A -t -c "select count(*) from private.admins a join auth.users u on u.id = a.user_id")
+[ "$ADMINS" != 0 ] || echo "! Aucun compte admin : docs/recovery.md, « Inscrire l'admin »."
 echo
 echo "Base restaurée. Le reste se fait à la main : docs/recovery.md, « Finir la remise en service »."

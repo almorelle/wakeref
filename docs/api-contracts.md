@@ -187,4 +187,4 @@ External runtime dependency: Whisper weights are fetched from the **Hugging Face
 
 ## Auth
 
-Email/password, admin-only, via Supabase Auth (`signInWithPassword`). Sign-ups are disabled in the Supabase dashboard — a setting nothing in the repo enforces, and the admin policies only check `authenticated`. The single account is created there. Session handling in `src/hooks/useAuth.js`; route guarding in `src/pages/admin/AdminLayout.jsx`, which is **UX only** — authorization is enforced server-side by the `authenticated`-role policies and grants.
+Email/password, admin-only, via Supabase Auth (`signInWithPassword`). Sign-ups are disabled in the Supabase dashboard — a setting nothing in the repo enforces. The single account is created there and listed in `private.admins`, which the admin policies check through `private.is_admin()`. Session handling in `src/hooks/useAuth.js`; route guarding in `src/pages/admin/AdminLayout.jsx`, which is **UX only** — authorization is enforced server-side by the `is_admin()` policies and the grants.
