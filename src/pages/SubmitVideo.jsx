@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useId, useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
@@ -8,6 +8,7 @@ import styles from './SubmitVideo.module.css'
 
 export default function SubmitVideo() {
   const tr = useT()
+  const id = useId()
   const [searchParams] = useSearchParams()
   const figureSlug = searchParams.get('figure')
 
@@ -74,8 +75,9 @@ export default function SubmitVideo() {
         ) : (
           <form onSubmit={submit} className={styles.form}>
             <div className="field">
-              <label>{tr.submitFigure} *</label>
+              <label htmlFor={`${id}-figure`}>{tr.submitFigure} *</label>
               <select
+                id={`${id}-figure`}
                 className="input"
                 required
                 value={form.figure_id}
@@ -89,8 +91,9 @@ export default function SubmitVideo() {
             </div>
 
             <div className="field">
-              <label>{tr.submitUrl} *</label>
+              <label htmlFor={`${id}-url`}>{tr.submitUrl} *</label>
               <input
+                id={`${id}-url`}
                 className="input"
                 type="url"
                 required
@@ -101,8 +104,9 @@ export default function SubmitVideo() {
             </div>
 
             <div className="field">
-              <label>{tr.submitVideoTitle}</label>
+              <label htmlFor={`${id}-title`}>{tr.submitVideoTitle}</label>
               <input
+                id={`${id}-title`}
                 className="input"
                 type="text"
                 placeholder={tr.submitVideoTitlePh}
@@ -113,8 +117,9 @@ export default function SubmitVideo() {
 
             <div className={styles.row}>
               <div className="field">
-                <label>{tr.submitCreator}</label>
+                <label htmlFor={`${id}-creator`}>{tr.submitCreator}</label>
                 <input
+                  id={`${id}-creator`}
                   className="input"
                   type="text"
                   placeholder={tr.submitCreatorPh}
@@ -123,8 +128,9 @@ export default function SubmitVideo() {
                 />
               </div>
               <div className="field">
-                <label>{tr.submitCreatorUrl}</label>
+                <label htmlFor={`${id}-creator-url`}>{tr.submitCreatorUrl}</label>
                 <input
+                  id={`${id}-creator-url`}
                   className="input"
                   type="url"
                   placeholder="https://instagram.com/…"
@@ -135,8 +141,9 @@ export default function SubmitVideo() {
             </div>
 
             <div className="field">
-              <label>{tr.submitCaption}</label>
+              <label htmlFor={`${id}-caption`}>{tr.submitCaption}</label>
               <textarea
+                id={`${id}-caption`}
                 className={`input ${styles.textarea}`}
                 rows={3}
                 placeholder={tr.submitCaptionPh}

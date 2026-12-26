@@ -250,6 +250,21 @@ a.creditBy {
    de sens sur une étiquette collée. */
 a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
 
+/* Pause de la couverture : même zone papier que l'invite, calée sur la colonne. */
+.heroToggle {
+  position: absolute;
+  right: max(var(--page-pad), calc((100% - var(--page-max)) / 2));
+  bottom: 3.5vh;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text);
+}
+.heroToggle:hover { color: var(--c-accent-ink); }
+
 /* Invite à défiler : elle est dans la zone déjà papier, donc en encre. */
 .down {
   position: absolute;

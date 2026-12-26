@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useT } from '../i18n/useT'
 import styles from './Contact.module.css'
 import SEO from '../components/SEO'
@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 
 export default function Contact() {
   const tr = useT()
+  const id = useId()
   const [form, setForm] = useState({ name: '', email: '', message: '' })
   const [status, setStatus] = useState('idle') // idle | sending | success | error
 
@@ -51,8 +52,9 @@ export default function Contact() {
         ) : (
           <form onSubmit={submit} className={styles.form}>
             <div className="field">
-              <label>{tr.contactName}</label>
+              <label htmlFor={`${id}-name`}>{tr.contactName}</label>
               <input
+                id={`${id}-name`}
                 className="input"
                 type="text"
                 maxLength={120}
@@ -62,8 +64,9 @@ export default function Contact() {
               />
             </div>
             <div className="field">
-              <label>{tr.contactEmail} *</label>
+              <label htmlFor={`${id}-email`}>{tr.contactEmail} *</label>
               <input
+                id={`${id}-email`}
                 className="input"
                 type="email"
                 required
@@ -74,8 +77,9 @@ export default function Contact() {
               />
             </div>
             <div className="field">
-              <label>{tr.contactMessage} *</label>
+              <label htmlFor={`${id}-message`}>{tr.contactMessage} *</label>
               <textarea
+                id={`${id}-message`}
                 className={`input ${styles.textarea}`}
                 rows={5}
                 required

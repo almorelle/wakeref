@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { CategoryBadge } from '../components/Badges'
 import { useT } from '../i18n/useT'
@@ -6,6 +6,8 @@ import { creatorHandle, externalUrl } from '../lib/url'
 import styles from './Quiz.module.css'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
+import MediaToggle from '../components/MediaToggle'
+import { useReducedMotion } from '../hooks/useReducedMotion'
 
 // Disciplines d'une figure : `sports[]` (⊇ native) avec repli sur `sport` seul.
 function figureSports(f) {
@@ -82,6 +84,22 @@ function balancedSample(figures, total) {
   return out
 }
 
+// Extrait à deviner. Il part seul, sauf si le visiteur l'a mis en pause ou si
+// son système demande de réduire les animations.
+function QuizVideo({ url, label, paused, onToggle }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (paused) ref.current.pause()
+    else ref.current.play().catch(() => {})
+  }, [paused, url])
+  return (
+    <>
+      <video ref={ref} src={url} autoPlay={!paused} preload="auto" loop muted playsInline className={styles.video} aria-label={label} />
+      <MediaToggle paused={paused} onToggle={onToggle} className={styles.videoToggle} />
+    </>
+  )
+}
+
 export default function Quiz() {
   const [allFigures, setAllFigures] = useState([])
   const [questions, setQuestions] = useState([])
@@ -94,6 +112,9 @@ export default function Quiz() {
   const [noVideos, setNoVideos] = useState(false)
   const tr = useT()
   const TOTAL = 10
+  const sobre = useReducedMotion()
+  const [pauseChoisie, setPauseChoisie] = useState(null)
+  const videoPaused = pauseChoisie ?? sobre
 
   useEffect(() => {
     supabase.from('figures_full').select('*').eq('is_switch', false).then(({ data }) => {
@@ -162,6 +183,8 @@ export default function Quiz() {
         const opt = n >= 1 && n <= 4 ? questions[idx]?.options[n - 1] : null
         if (opt) { e.preventDefault(); answer(opt) }
       } else if (e.key === 'Enter') {
+        // Le crédit et le bouton pause gardent leur propre Entrée.
+        if (e.target.closest?.('a, [data-media-toggle]')) return
         e.preventDefault(); next()
       }
     }
@@ -257,7 +280,12 @@ export default function Quiz() {
           {videoUrl
             ? (
               <div className={styles.videoInner}>
-                <video src={videoUrl} autoPlay loop muted playsInline className={styles.video} aria-label={tr.quizVideoAlt} />
+                <QuizVideo
+                  url={videoUrl}
+                  label={tr.quizVideoAlt}
+                  paused={videoPaused}
+                  onToggle={() => setPauseChoisie(!videoPaused)}
+                />
                 {creator && (
                   <a
                     href={externalUrl(creator.url, { ref: true })}

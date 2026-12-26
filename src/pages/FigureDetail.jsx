@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useRef, useCallback } from 'react'
+import { Fragment, useState, useEffect, useLayoutEffect, useRef, useCallback, useId } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useTrackFigureView } from '../hooks/useTrackFigureView'
@@ -9,6 +9,7 @@ import { useLocalizedField } from '../contexts/language-context'
 import SEO from '../components/SEO'
 import VideoCard from '../components/VideoCards'
 import { useInView } from '../hooks/useInView'
+import { reducedMotion } from '../hooks/useReducedMotion'
 import styles from './FigureDetail.module.css'
 // Le lecteur de fichier hébergé partage son cadre et son bouton avec les cartes
 // sorties dans `VideoCards` : deux modules CSS ici valent mieux que d'y recopier
@@ -29,7 +30,7 @@ function UploadVideo({ url }) {
     setActive(true)
     if (vid) { vid.muted = false; vid.currentTime = 0; vid.play().catch(() => {}) }
   }
-  const hoverPlay = () => { if (!active) { const v = videoRef.current; if (v) { v.muted = true; v.play().catch(() => {}) } } }
+  const hoverPlay = () => { if (!active && !reducedMotion()) { const v = videoRef.current; if (v) { v.muted = true; v.play().catch(() => {}) } } }
   const hoverStop = () => { if (!active) { const v = videoRef.current; if (v) { v.pause(); try { v.currentTime = 0.1 } catch { /* not seekable yet */ } } } }
 
   return (
@@ -503,54 +504,94 @@ export default function FigureDetail() {
       </div>
 
       {takedownVideo && (
-        <div className={styles.modalOverlay} onClick={() => setTakedownVideo(null)}>
-          <div className={styles.modal} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h2>{tr.takedownTitle}</h2>
-              <button onClick={() => setTakedownVideo(null)} className="btn-icon" aria-label={tr.close}><Icon name="x" /></button>
-            </div>
-            {takedownSent
-              ? (
-                <div className={styles.takedownSuccess}>
-                  <Icon name="check" size={32} className={styles.takedownSuccessIcon} />
-                  <p>{tr.takedownSuccessMsg}</p>
-                  <button className="btn btn-ghost" onClick={() => setTakedownVideo(null)}>{tr.close}</button>
-                </div>
-              )
-              : (
-                <form onSubmit={submitTakedown} className={styles.takedownForm}>
-                  <p className={styles.takedownInfo}>{tr.takedownInfo}</p>
-                  <div className="field">
-                    <label>{tr.takedownName}</label>
-                    <input className="input" type="text" placeholder={tr.takedownNamePh}
-                      value={takedownForm.name} onChange={e => setTakedownForm(f => ({ ...f, name: e.target.value }))} />
-                  </div>
-                  <div className="field">
-                    <label>{tr.takedownEmail} *</label>
-                    <input className="input" type="email" required placeholder="email@example.com"
-                      value={takedownForm.email} onChange={e => setTakedownForm(f => ({ ...f, email: e.target.value }))} />
-                  </div>
-                  <div className="field">
-                    <label>{tr.takedownMessage}</label>
-                    <textarea className={`input ${styles.takedownTextarea}`} rows={3} placeholder={tr.takedownMsgPh}
-                      value={takedownForm.message} onChange={e => setTakedownForm(f => ({ ...f, message: e.target.value }))} />
-                  </div>
-                  {takedownError && (
-                    <p className={styles.takedownError} role="alert">
-                      {takedownError === 'flood' ? tr.takedownFlood : tr.takedownError}{' '}
-                      <Link to="/contact">{tr.takedownContactLink}</Link>
-                    </p>
-                  )}
-                  <div className={styles.modalActions}>
-                    <button type="button" className="btn btn-ghost" onClick={() => setTakedownVideo(null)}>{tr.cancel}</button>
-                    <button type="submit" className="btn btn-primary" disabled={takedownSending}>{tr.takedownSend}</button>
-                  </div>
-                </form>
-              )
-            }
-          </div>
-        </div>
+        <TakedownDialog
+          form={takedownForm}
+          setForm={setTakedownForm}
+          sent={takedownSent}
+          error={takedownError}
+          sending={takedownSending}
+          onSubmit={submitTakedown}
+          onClose={() => setTakedownVideo(null)}
+        />
       )}
     </div>
+  )
+}
+
+// <dialog> natif : `showModal()` rend le reste de la page inerte, garde le focus
+// à l'intérieur et ferme sur Échap ; `close()` le rend au bouton d'origine.
+function TakedownDialog({ form, setForm, sent, error, sending, onSubmit, onClose }) {
+  const tr = useT()
+  const id = useId()
+  const dialogRef = useRef(null)
+  const successRef = useRef(null)
+
+  // Effet de layout : son nettoyage passe AVANT le retrait du DOM, condition
+  // pour que `close()` puisse encore rendre le focus.
+  useLayoutEffect(() => {
+    const el = dialogRef.current
+    el.showModal()
+    return () => el.close()
+  }, [])
+
+  // Le formulaire disparaît avec le bouton qui portait le focus.
+  useEffect(() => { if (sent) successRef.current?.focus() }, [sent])
+
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className={styles.modalOverlay}
+      aria-labelledby={`${id}-title`}
+      onCancel={onClose}
+      onClick={onClose}
+    >
+      <div className={styles.modal} onClick={e => e.stopPropagation()}>
+        <div className={styles.modalHeader}>
+          <h2 id={`${id}-title`}>{tr.takedownTitle}</h2>
+          <button type="button" onClick={onClose} className="btn-icon" aria-label={tr.close}><Icon name="x" /></button>
+        </div>
+        {sent
+          ? (
+            <div className={styles.takedownSuccess} role="status" tabIndex={-1} ref={successRef}>
+              <Icon name="check" size={32} className={styles.takedownSuccessIcon} />
+              <p>{tr.takedownSuccessMsg}</p>
+              <button type="button" className="btn btn-ghost" onClick={onClose}>{tr.close}</button>
+            </div>
+          )
+          : (
+            <form onSubmit={onSubmit} className={styles.takedownForm}>
+              <p className={styles.takedownInfo}>{tr.takedownInfo}</p>
+              <div className="field">
+                <label htmlFor={`${id}-name`}>{tr.takedownName}</label>
+                <input id={`${id}-name`} className="input" type="text" placeholder={tr.takedownNamePh}
+                  value={form.name} onChange={set('name')} />
+              </div>
+              <div className="field">
+                <label htmlFor={`${id}-email`}>{tr.takedownEmail} *</label>
+                <input id={`${id}-email`} className="input" type="email" required placeholder="email@example.com"
+                  value={form.email} onChange={set('email')} />
+              </div>
+              <div className="field">
+                <label htmlFor={`${id}-message`}>{tr.takedownMessage}</label>
+                <textarea id={`${id}-message`} className={`input ${styles.takedownTextarea}`} rows={3} placeholder={tr.takedownMsgPh}
+                  value={form.message} onChange={set('message')} />
+              </div>
+              {error && (
+                <p className={styles.takedownError} role="alert">
+                  {error === 'flood' ? tr.takedownFlood : tr.takedownError}{' '}
+                  <Link to="/contact">{tr.takedownContactLink}</Link>
+                </p>
+              )}
+              <div className={styles.modalActions}>
+                <button type="button" className="btn btn-ghost" onClick={onClose}>{tr.cancel}</button>
+                <button type="submit" className="btn btn-primary" disabled={sending}>{tr.takedownSend}</button>
+              </div>
+            </form>
+          )
+        }
+      </div>
+    </dialog>
   )
 }

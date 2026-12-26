@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
 import { useToast } from '../hooks/useToast'
@@ -37,12 +37,28 @@ const shortId = () => {
 
 const EMPTY_RUN = { entries: [], jibPasses: [], otherEntries: [] }
 
+const countItems = (r) => r.entries.length + r.jibPasses.length + r.otherEntries.length
+
+const signature = (name, run, gridKey) => JSON.stringify({
+  name, entries: run.entries, jibPasses: run.jibPasses, otherEntries: run.otherEntries, gridKey,
+})
+
 // ── Main ─────────────────────────────────────────────────────
-export default function Compo() {
-  const tr = useT()
+// Remontage par `key` : passer d'un run partagé à `/composition` doit relire le
+// brouillon, pas hériter du run affiché.
+export default function CompoRoute() {
   const { id } = useParams()
-  const { toasts, toast } = useToast()
-  const [stored] = useState(loadStored)
+  return <Compo key={id ?? 'draft'} id={id} />
+}
+
+function Compo({ id }) {
+  const tr = useT()
+  const navigate = useNavigate()
+  const { toasts, toast, dismiss } = useToast()
+  const [draft] = useState(loadStored)
+  const hasDraft = !!draft && countItems(draft) > 0
+  // Un run partagé ne part pas du brouillon, il s'affiche à côté de lui.
+  const stored = id ? null : draft
   const [name, setName]               = useState(stored?.name || '')
   // Données du run regroupées : <RunSaisie> est contrôlé via value/onChange ;
   // un objet unique permet des mises à jour fonctionnelles correctes (undo).
@@ -59,24 +75,27 @@ export default function Compo() {
   const [detailsOpen, setDetailsOpen] = useState(false) // score breakdown fold (mobile only)
   // Bumpé par resetCompo pour remonter <RunSaisie> et purger sa saisie en cours.
   const [resetNonce, setResetNonce]   = useState(0)
+  // Contenu du run partagé tel que reçu : sert à savoir s'il a été modifié.
+  const [sharedSig, setSharedSig]     = useState(() => signature('', EMPTY_RUN, 'wakeboard'))
+  const undoResetRef = useRef(null) // toast « Annuler » de l'effacement en cours
 
   // Grille active : pilote la couleur de discipline et le verrouillage du
   // sélecteur (le changement de discipline est bloqué dès qu'un item existe).
   const activeGrid = GRIDS[gridKey] || GRIDS.wakeboard
 
-  const itemCount = run.entries.length + run.jibPasses.length + run.otherEntries.length
+  const itemCount = countItems(run)
 
   // Minimal snapshot of the run — persisted to localStorage and used to tell
   // whether a previously generated share link still matches the current content.
-  const snapshot = useMemo(
-    () => JSON.stringify({ name, entries: run.entries, jibPasses: run.jibPasses, otherEntries: run.otherEntries, gridKey }),
-    [name, run, gridKey]
-  )
+  const snapshot = useMemo(() => signature(name, run, gridKey), [name, run, gridKey])
 
-  // Persist the composition so an accidental refresh doesn't lose it
+  // Persist the composition so an accidental refresh doesn't lose it.
+  // Un run partagé n'écrase jamais un brouillon existant ; sans brouillon, il ne
+  // le devient qu'une fois modifié.
+  const persist = !id || (!hasDraft && snapshot !== sharedSig)
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, snapshot)
-  }, [snapshot])
+    if (persist) localStorage.setItem(STORAGE_KEY, snapshot)
+  }, [snapshot, persist])
 
   // The share link is stale as soon as the content drifts from what was saved,
   // so it's derived (not reset via an effect).
@@ -93,16 +112,27 @@ export default function Compo() {
       if (cancelled) return
       if (error || !data) { toast(tr.compoLoadError, 'error'); return }
       const d = data.data || {}
-      setName(data.name || '')
-      setRun({
+      const shared = {
         entries: d.entries || [],
         jibPasses: d.jibPasses || [],
         otherEntries: d.otherEntries || [],
-      })
-      setGridKey(d.gridKey || 'wakeboard')
+      }
+      const sharedName = data.name || ''
+      const sharedGrid = d.gridKey || 'wakeboard'
+      setName(sharedName)
+      setRun(shared)
+      setGridKey(sharedGrid)
+      setSharedSig(signature(sharedName, shared, sharedGrid))
+      if (hasDraft) {
+        toast(tr.compoDraftKept, 'info', {
+          actionLabel: tr.compoDraftResume,
+          onAction: () => navigate('/composition'),
+          duration: 8000,
+        })
+      }
     })()
     return () => { cancelled = true }
-  }, [id, toast, tr])
+  }, [id, hasDraft, navigate, toast, tr])
 
   // Garde-fou dev : alerte si un slug référencé par la grille a dérivé en base
   // (renommage admin) — l'item de score deviendrait sinon muet sans erreur.
@@ -119,11 +149,31 @@ export default function Compo() {
   }, [])
 
   const resetCompo = () => {
+    const before = { name, run, gridKey, savedId }
     setName('')
     setRun(EMPTY_RUN)
     setShowSave(false)
     setSavedId(null)
     setResetNonce(n => n + 1)
+    undoResetRef.current = toast(tr.compoCleared, 'info', {
+      actionLabel: tr.undo,
+      onAction: () => {
+        setName(before.name)
+        setRun(before.run)
+        setGridKey(before.gridKey)
+        setSavedId(before.savedId)
+      },
+      duration: 6000,
+    })
+  }
+
+  // Dès qu'un nouveau run commence, « Annuler » l'écraserait : on le retire.
+  const editRun = (update) => {
+    if (undoResetRef.current !== null) {
+      dismiss(undoResetRef.current)
+      undoResetRef.current = null
+    }
+    setRun(update)
   }
 
   // Changement de grille : on garde les figures saisies (donnée agnostique) mais
@@ -268,7 +318,7 @@ export default function Compo() {
             key={`${gridKey}-${resetNonce}`}
             gridKey={gridKey}
             value={run}
-            onChange={setRun}
+            onChange={editRun}
             toast={toast}
           />
         </div>

@@ -7,9 +7,11 @@ import { useT } from '../i18n/useT'
 import { externalUrl } from '../lib/url'
 import { HERO_CLIP_IDS, HERO_FIRST, MODULE_IMAGE_DIR } from '../data/heroClips'
 import useScrollDrive from '../hooks/useScrollDrive'
+import { reducedMotion, useReducedMotion } from '../hooks/useReducedMotion'
 import styles from './Home.module.css'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
+import MediaToggle from '../components/MediaToggle'
 
 // Garde-fou de rotation : si un clip n'émet jamais `ended` (métadonnées non
 // chargées, fichier illisible), on passe au suivant au bout de ce délai. Ce
@@ -71,7 +73,7 @@ function PreviewCard({ figure, clip }) {
       if (!v) return
       if (e.isIntersecting) {
         if (v.preload === 'none') { v.preload = 'metadata'; v.load() }
-        if (tactile) { v.preload = 'auto'; v.play().catch(() => {}) }
+        if (tactile && !reducedMotion()) { v.preload = 'auto'; v.play().catch(() => {}) }
       } else if (tactile && !v.paused) {
         v.pause()
       }
@@ -82,7 +84,7 @@ function PreviewCard({ figure, clip }) {
 
   const hoverPlay = () => {
     const v = vidRef.current
-    if (!v) return
+    if (!v || reducedMotion()) return
     v.preload = 'auto'
     v.play().catch(() => {})
   }
@@ -186,6 +188,13 @@ export default function Home() {
   // Dès la première frappe, la page bascule en mode recherche : la couverture
   // se replie en bandeau et les résultats prennent la place du sommaire.
   const hasQuery = query.trim().length > 0
+
+  // Couverture à l'arrêt : choix du visiteur s'il en a fait un, sinon le réglage
+  // système « réduire les animations ».
+  const sobre = useReducedMotion()
+  const [pauseChoisie, setPauseChoisie] = useState(null)
+  const heroPaused = pauseChoisie ?? sobre
+  const heroStopped = hasQuery || heroPaused
 
   // Les blocs de rubrique s'animent au défilement. Sur Chrome et Safari c'est
   // du CSS pur (`animation-timeline: view()`, cf. Home.module.css) ; ce hook ne
@@ -298,7 +307,7 @@ export default function Home() {
   // vidéos se décoder sous les résultats.
   useEffect(() => {
     if (!hero.length) return
-    if (hasQuery) {
+    if (heroStopped) {
       heroRefs.current.forEach(el => { if (el && !el.paused) el.pause() })
       return
     }
@@ -320,7 +329,7 @@ export default function Home() {
       })
     }, HOLD_MS + 150)
     return () => clearTimeout(t)
-  }, [heroIdx, hero.length, hasQuery])
+  }, [heroIdx, hero.length, heroStopped])
 
   // Bascule anticipée. On n'attend pas `ended` : à ce moment-là le clip est
   // déjà arrêté sur sa dernière image, et le fondu se jouerait sur un arrêt sur
@@ -328,7 +337,7 @@ export default function Home() {
   // minuteur calculé sur la durée : il suit la lecture réelle et ne dérive pas
   // si le clip se met à bufferiser.
   useEffect(() => {
-    if (hero.length < 2 || hasQuery) return
+    if (hero.length < 2 || heroStopped) return
     const el = heroRefs.current[heroIdx]
     if (!el) return
     let bascule = false
@@ -346,14 +355,14 @@ export default function Home() {
     }
     el.addEventListener('timeupdate', surveille)
     return () => el.removeEventListener('timeupdate', surveille)
-  }, [heroIdx, hero.length, hasQuery, nextClip])
+  }, [heroIdx, hero.length, heroStopped, nextClip])
 
   // Filet de sécurité : un clip dont les métadonnées ne chargent pas n'émettrait
   // jamais `ended` et figerait la rotation. Le minuteur est suspendu quand
   // l'onglet passe en arrière-plan — le navigateur y met déjà les vidéos en
   // pause, la rotation défilerait donc dans le vide.
   useEffect(() => {
-    if (hero.length < 2 || hasQuery) return
+    if (hero.length < 2 || heroStopped) return
     let t
     const arm = () => {
       clearTimeout(t)
@@ -368,7 +377,7 @@ export default function Home() {
     arm()
     document.addEventListener('visibilitychange', onVisible)
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVisible) }
-  }, [heroIdx, hero.length, hasQuery, nextClip])
+  }, [heroIdx, hero.length, heroStopped, nextClip])
 
   useEffect(() => {
     const q = query.trim()
@@ -422,7 +431,7 @@ export default function Home() {
             /* `autoPlay` en plus de l'appel à play() dans l'effet : selon l'état
                de l'onglet, la lecture programmatique peut être refusée alors que
                la lecture déclarative passe. Les deux se complètent. */
-            autoPlay={i === heroIdx}
+            autoPlay={i === heroIdx && !heroPaused}
             loop={hero.length < 2}
             /* Filet seulement : la bascule normale a lieu avant la fin. La
                garde sur `heroIdx` empêche le clip SORTANT — qui finit sa
@@ -503,6 +512,13 @@ export default function Home() {
           <div className={styles.down} aria-hidden="true">
             <span>Scroll</span><i />
           </div>
+        )}
+        {!hasQuery && (
+          <MediaToggle
+            paused={heroPaused}
+            onToggle={() => setPauseChoisie(!heroPaused)}
+            className={styles.heroToggle}
+          />
         )}
       </header>
 

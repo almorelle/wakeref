@@ -3,6 +3,7 @@ import { Routes, Route, Outlet } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ScrollToTop from './components/ScrollToTop'
+import DocumentLang from './components/DocumentLang'
 import { useTrackPageView } from './hooks/useTrackPageView'
 import Home from './pages/Home'
 import { SpeedInsights } from '@vercel/speed-insights/react'
@@ -67,6 +68,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <DocumentLang />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           {/* Pages publiques */}
