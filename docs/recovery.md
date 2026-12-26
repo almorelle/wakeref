@@ -154,7 +154,7 @@ Ne pas lancer `wakeref_post_restore.sql` ensuite : l'archive contient déjà tou
   - `video_submissions` → `notify-video-submission`
   - `competition_submissions` → `notify-competition-submission`
   - `camp_submissions` → `notify-camp-submission`
-- [ ] **Vercel** : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, puis redéployer. Mettre à jour `.env.local`.
+- [ ] **Vercel** : `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, puis redéployer. Mettre à jour `.env.local`, et remplacer l'hôte Supabase dans la CSP de `vercel.json` (`node scripts/test-csp.mjs` vérifie).
 - [ ] **GitHub** : secrets `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` et variable `SUPABASE_S3_REGION`, puis `gh workflow run backup.yml` et vérifier qu'il passe.
 - [ ] Contrôler le site : catalogue, une figure avec vidéo, agendas, envoi d'une proposition (e-mail reçu).
 

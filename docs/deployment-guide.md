@@ -24,6 +24,13 @@ GitHub Actions ─ daily pg_dump + copy of `videos` ───► Google Cloud St
   - `sw.js`, `registerSW.js`, `manifest.webmanifest` → `max-age=0, must-revalidate`.
 - **Security headers** on all routes: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, HSTS (2 y, preload), `Permissions-Policy: camera=(), microphone=(self), geolocation=()`.
 
+- **Content Security Policy**, in `Content-Security-Policy-Report-Only` since 2026-12-26: it blocks nothing yet, violations only show in the browser console (no collector, on purpose). To enforce it, rename the header key to `Content-Security-Policy`.
+  - Hosts allowed beyond the site itself: Supabase (API, images, videos), `i.ytimg.com` (YouTube thumbnails), and for voice dictation only `huggingface.co` / `*.hf.co` (model weights) and jsDelivr, **limited to the exact `onnxruntime-web` version** (allowing all of jsDelivr would let any npm package run). `'wasm-unsafe-eval'` and `blob:` scripts are also for dictation; `style-src-attr 'unsafe-inline'` is for the SVG of `CableMinimap`.
+  - **Run `node scripts/test-csp.mjs` after updating dependencies or changing Supabase project**: both values are hard-coded in the header.
+  - **One policy for the whole site**: in an SPA the policy of the first page loaded stays in force during navigation, so a looser one for the voice pages alone would not work.
+  - **The service worker caches `index.html` with its headers**: returning visitors get a changed policy only once `index.html` itself changes, i.e. on a deploy that also changes the app code. Test in a private window.
+  - Not applied by `npm run dev` nor `npm run preview`. On Vercel previews the toolbar (`vercel.live`) is reported: ignore it.
+
 > **Keep `microphone=(self)`, never `microphone=()`.** An empty allowlist vetoes the feature for the site itself. Until 2026-09-02 the header shipped as `microphone=()`, which blocked `getUserMedia` in production on both voice surfaces (`/entrainement-juge/voix` and the `/juge` Run tab) while everything worked under `npm run dev`, where `vercel.json` isn't applied. `(self)` grants nothing by itself — the browser still asks the user.
 
 ## Build settings

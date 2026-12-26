@@ -62,6 +62,10 @@
           "value": "max-age=63072000; includeSubDomains; preload"
         },
         {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://xntrvrdfbtouvulrdxid.supabase.co https://i.ytimg.com; media-src 'self' blob: https://xntrvrdfbtouvulrdxid.supabase.co; connect-src 'self' https://xntrvrdfbtouvulrdxid.supabase.co https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+        },
+        {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(self), geolocation=()"
         }
