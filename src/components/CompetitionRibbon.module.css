@@ -8,10 +8,8 @@
    a eu lieu. Une ligne court sur toute la hauteur, chaque compétition y pose sa
    pastille, et la carte part alternativement à gauche puis à droite.
 
-   Les tailles sont IDENTIQUES pour le passé et le futur : une différence
-   d'échelle se lisait comme un défaut de rendu, pas comme une intention. Ce qui
-   distingue les deux, c'est la position par rapport au repère du jour et le
-   retrait de l'encre. */
+   Trois tailles, chacune motivée : la ligne courante, la forme compacte (passé et
+   autres années) et le prochain rendez-vous, ouvert sur son affiche. */
 .ribbon {
   --node: 64px;          /* diamètre de la pastille */
   --gap: 2.25rem;        /* respiration entre la ligne et les cartes */
@@ -49,7 +47,11 @@
   align-items: center;
   column-gap: var(--gap);
   position: relative;
+  /* La ligne est le lien, mais seules ses cellules pleines reçoivent le clic :
+     sans quoi la colonne vide en ferait une bande cliquable d'un bord à l'autre. */
+  pointer-events: none;
 }
+.row > * { pointer-events: auto; }
 
 /* Alternance : la carte occupe la colonne 1 ou la colonne 3. `grid-row: 1` est
    indispensable des DEUX côtés — sans lui, une carte réclamant la colonne 1
@@ -103,22 +105,21 @@
 /* ══════════════ La carte ══════════════ */
 .card { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .when {
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .12em;
+  /* La date porte la ligne : c'est ce qu'on cherche dans un agenda. */
+  font-family: var(--font-title);
+  font-size: 46px;
+  line-height: .9;
   text-transform: uppercase;
-  color: var(--c-muted);
+  color: var(--c-text);
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
 }
 .when > span { white-space: pre; }
 /* Seul le mois prend l'accent : c'est le point d'appui du regard quand on
-   parcourt le fil. Le quantième et l'année restent en gris — les colorer aussi
+   parcourt le fil. Le quantième reste à l'encre — le colorer aussi
    ferait de la date entière un bloc de couleur, et on reperdrait le repère. */
-.month { color: var(--c-accent); }
-.past .month { color: var(--c-accent); opacity: .55; }
+.month { font-size: .54em; letter-spacing: .03em; color: var(--c-accent-ink); }
 .left .when, .left .meta { justify-content: flex-end; }
 .name {
   font-family: var(--font-title);
@@ -127,8 +128,10 @@
   line-height: 1.05;
   letter-spacing: .01em;
   text-transform: uppercase;
+  text-wrap: balance;
   color: var(--c-text);
 }
+.park { display: inline-block; }
 .meta {
   display: flex;
   flex-wrap: wrap;
@@ -141,13 +144,40 @@
 }
 .meta > span + span::before { content: "\00b7"; margin-right: 7px; color: var(--c-faint); }
 .fuzzy {
-  font-weight: 400;
-  letter-spacing: .04em;
-  text-transform: none;
-  color: var(--c-faint);
-  font-size: 11.5px;
+  font-size: .6em;
+  color: var(--c-muted);
 }
-.card:hover .name { color: var(--c-accent); }
+/* Au doigt, un `:hover` resterait collé après le tap : retour à l'appui. */
+.row:active .name { color: var(--c-accent-ink); }
+@media (hover: hover) {
+  .row:hover .name { color: var(--c-accent-ink); }
+}
+
+/* ══════════════ Les coachs (camps) ══════════════
+   De petits tirages à marge blanche, posés un peu de travers comme l'affiche : la
+   marge les distingue du logo, carré lui aussi. */
+.coaches {
+  --face: 38px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 7px;
+  max-width: 100%;
+}
+.left .coaches { flex-direction: row-reverse; }
+.faces { display: flex; flex: none; padding: 2px 0; }
+/* Deux classes : la règle doit l'emporter sur `.avatar`, quel que soit l'ordre
+   des feuilles de style. */
+.faces .face {
+  width: var(--face);
+  aspect-ratio: .82;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 2px rgba(42, 30, 48, .4);
+  transform: rotate(-3deg);
+}
+.faces .face:nth-child(even) { transform: rotate(2.5deg) translateY(1px); }
+.faces .face + .face { margin-left: -4px; }
+.who { font-size: 13px; line-height: 1.3; color: var(--c-muted); text-wrap: balance; }
 
 /* ══════════════ L'appel à contribution ══════════════
    Une entrée du fil comme les autres, à ceci près qu'elle n'a pas de date : le
@@ -166,17 +196,71 @@
    objet, là où le pointillé gris du repli textuel n'est qu'un contenant. */
 .suggestNode { border-color: var(--c-accent); }
 
-/* Le lien couvre la grille, mais seules la pastille et la carte le reçoivent —
-   sans quoi la colonne vide en ferait une bande cliquable d'un bord à l'autre. */
-.suggestRow { pointer-events: none; }
-.suggestRow > * { pointer-events: auto; }
-/* Survoler le carré éclaire le libellé, et inversement : c'est une seule cible. */
-.suggestRow:hover .name { color: var(--c-accent); }
-
-/* Le passé (et l'annulé, qui n'aura pas lieu) : même échelle, encre retirée. */
-.past .name { color: var(--c-muted); }
+/* Le passé (et l'annulé, qui n'aura pas lieu) : encre retirée, sans descendre
+   sous le contraste AA. */
+.past .when, .past .name { color: var(--c-muted); }
 .past .node { opacity: .62; }
-.past .when, .past .meta { color: var(--c-faint); }
+
+/* ══════════════ Le prochain rendez-vous ══════════════
+   Sa ligne s'ouvre à sa place dans le fil : texte d'un côté, affiche de l'autre.
+   `scroll-margin-top` : barre de navigation + étiquette d'année collante. */
+.next { padding: 2.2rem 0 2.6rem; scroll-margin-top: calc(var(--nav-h) + 1.25rem); }
+.next .when { font-size: 84px; }
+.next .name { font-size: 36px; line-height: 1; }
+.next .meta { font-size: 14.5px; margin-top: 4px; }
+.next .coaches { --face: 64px; margin-top: 14px; gap: 14px; }
+.next .face { border-width: 3px; }
+.next .who { font-size: 14.5px; color: var(--c-text); }
+
+.poster {
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: end;
+  position: relative;
+  width: min(100%, 340px);
+  transform: rotate(-1.4deg);
+}
+.left .poster { grid-column: 3; justify-self: start; transform: rotate(1.4deg); }
+.sheet { display: block; }
+/* `auto 4 / 5` : place réservée avant chargement, format d'origine ensuite. */
+.sheetImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto 4 / 5;
+  background: var(--c-surface2);
+}
+.tape {
+  position: absolute;
+  z-index: 1;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  filter: var(--tape-shadow);
+  white-space: nowrap;
+}
+.tape > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 20px 6px;
+  background: #fff;
+  color: #2a1e30;
+  clip-path: var(--tape-clip);
+  font-family: var(--font-hand);
+  font-size: 17px;
+  line-height: 1.3;
+}
+/* Sans affiche, ou affiche disparue du bucket : la date en tient lieu. */
+.blank { display: block; padding: 52px 20px 34px; background: var(--c-text); }
+.blank .when {
+  justify-content: center;
+  text-align: center;
+  color: var(--c-bg);
+  font-size: clamp(76px, 10vw, 112px);
+  line-height: .85;
+}
+.blank .month { color: var(--c-accent-s4); font-size: .42em; }
 
 /* ══════════════ Repères sur la ligne ══════════════
    Millésime et marqueur du jour occupent toute la largeur et s'assoient SUR la
@@ -211,9 +295,9 @@
   border: 1px dotted var(--c-rule);
   padding: 3px 14px 2px;
   font-family: var(--font-title);
-  font-size: 15px;
-  letter-spacing: .2em;
-  color: var(--c-faint);
+  font-size: 17px;
+  letter-spacing: .16em;
+  color: var(--c-muted);
 }
 .todayMark span {
   display: inline-block;
@@ -322,6 +406,22 @@
      hors de l'écran. */
   .year, .todayMark { text-align: left; margin-left: 0; }
   .name { font-size: clamp(18px, 5vw, 22px); }
+  .when { font-size: 40px; }
+  .left .coaches { flex-direction: row; }
+  /* L'affiche passe sous le texte, à droite du filet : le fil reste visible. */
+  .next .row { align-items: start; row-gap: 2rem; }
+  .next .when { font-size: 66px; }
+  .next .name { font-size: 28px; }
+  .next .coaches { --face: 56px; }
+  .poster, .left .poster {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    width: 100%;
+    max-width: 340px;
+    transform: rotate(-1.2deg);
+  }
+  .blank .when { font-size: clamp(64px, 22vw, 92px); }
 }
 
 
@@ -331,12 +431,14 @@
    pleine forme, ce sont les compétitions à venir de la saison en cours — celles
    pour lesquelles on ouvre la page. Sans ça, dix ans d'archives donneraient dix
    ans de vignettes à faire défiler. */
-.compact { padding: .18rem 0; }
-.compact .row { align-items: center; }
+/* 44px de haut : la cible tactile, et la carte la remplit. */
+.compact { padding: 0; }
+.compact .row { min-height: 44px; }
 .compact .node { height: 26px; border: 0; }
-.compact .card { gap: 0; }
+.compact .card { gap: 0; align-self: stretch; justify-content: center; }
 .compact .name { font-size: 15px; line-height: 1.25; }
-.compact .when { font-size: 10px; letter-spacing: .1em; }
+.compact .when { font-size: 19px; line-height: 1; }
+.compact .month { font-size: .8em; }
 .compact .meta { font-size: 10.5px; }
 
 /* La colonne se resserre : les cartes compactes se rapprochent de la ligne. */

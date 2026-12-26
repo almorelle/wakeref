@@ -2,7 +2,11 @@ import { Fragment, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { useT } from '../i18n/useT'
 import { useLanguage } from '../contexts/language-context'
-import { competitionState, competitionPath, formatCompetitionDate, dateSegments, todayISO } from '../lib/competitionDates'
+import {
+  competitionState, competitionPath, countdown, dateSegmentsNoYear, nextEvents, todayISO,
+} from '../lib/competitionDates'
+import { coachesOf } from '../lib/coaches'
+import CoachAvatar from './CoachAvatar'
 import RemoteLogo from './RemoteLogo'
 import styles from './CompetitionRibbon.module.css'
 
@@ -32,6 +36,11 @@ let mountedOnce = false
  * la page annonce déjà l'année, et tailler différemment quatre étapes d'un même
  * circuit se lirait comme un défaut de rendu. Le passé reste distingué, mais par
  * l'encre seulement, comme le fil le faisait avant d'avoir une forme compacte.
+ *
+ * Avec elles vient l'AFFICHE du prochain rendez-vous : la ligne s'ouvre à sa place
+ * dans le fil, l'affiche tenue par un scotch qui porte le délai. C'est la seule
+ * différence de taille parmi les lignes à venir, et l'affiche la justifie. Sans
+ * affiche, la date en tient lieu.
  *
  * `label` : ce que le lecteur d'écran annonce en entrant dans la liste. Sur une
  * page de circuit, « Compétitions » serait vrai mais inutile — c'est le nom du
@@ -78,7 +87,8 @@ export default function CompetitionRibbon({
   // d'où les `lastIndexOf` plutôt que `indexOf`.
   // `competitionState` exclut déjà les annulées de l'état 'live', donc l'ancre ne
   // peut pas se poser sur un événement qui n'a pas lieu.
-  let anchorIdx = states.indexOf('live')
+  const next = new Set(timeline ? nextEvents(rows, now) : [])
+  let anchorIdx = next.size ? rows.findIndex(r => next.has(r)) : states.indexOf('live')
   if (anchorIdx === -1) {
     for (let i = states.length - 1; i >= 0; i--) {
       if (states[i] === 'upcoming' && !rows[i].cancelled) { anchorIdx = i; break }
@@ -106,7 +116,9 @@ export default function CompetitionRibbon({
     // « Première ligne » = première entrée qui EST une ligne (`data-row`) : les
     // titres d'année et le repère du jour sont aussi des <li> du ruban.
     if (!el || el === el.parentElement?.querySelector(':scope > [data-row]')) return
-    el.scrollIntoView({ block: 'center', behavior: 'instant' })
+    // Une ligne ouverte peut dépasser l'écran : on la cale par le HAUT (marge dans
+    // le CSS), la centrer cacherait sa date.
+    el.scrollIntoView({ block: el.hasAttribute('data-next') ? 'start' : 'center', behavior: 'instant' })
   }, [timeline, navType])
 
   return (
@@ -121,13 +133,12 @@ export default function CompetitionRibbon({
            encart. `right` : la première vraie entrée est à gauche, le zigzag
            continue. Ni date ni méta, seul le libellé. */
         <li data-row="" className={[styles.item, styles.right].filter(Boolean).join(' ')}>
-          {/* Un SEUL lien pour la ligne entière : le carré et le libellé sont
-              deux poignées de la même destination, et deux <a> vers la même
-              cible s'annoncent en double au lecteur d'écran. C'est donc le lien
-              qui porte la grille — et il ne reçoit les clics que sur ses deux
-              cellules pleines, jamais sur la colonne vide qui court sur toute
-              la largeur de la page. */}
-          <Link to={suggestTo} className={`${styles.row} ${styles.suggestRow}`}>
+          {/* Un SEUL lien par ligne, ici comme plus bas : logo, texte et affiche
+              sont des poignées de la même destination, et plusieurs <a> vers la
+              même cible s'annoncent en double au lecteur d'écran. C'est donc le
+              lien qui porte la grille — et il ne reçoit les clics que sur ses
+              cellules pleines, jamais sur la colonne vide du desktop. */}
+          <Link to={suggestTo} className={styles.row}>
             <span className={`${styles.node} ${styles.nodeEmpty} ${styles.suggestNode}`}>
               <span className={styles.suggestMark} aria-hidden="true">?</span>
             </span>
@@ -159,7 +170,25 @@ export default function CompetitionRibbon({
         // Forme compacte pour tout ce qui n'est pas imminent : le passé, et les
         // années autres que `fullYear` (cf. plus haut). Le fil reste
         // parcourable quand l'archive et les saisons lointaines grossissent.
-        const compact = timeline && (state === 'past' || year !== fullYear)
+        const isNext = next.has(c)
+        const compact = timeline && !isNext && (state === 'past' || year !== fullYear)
+        // Vide pour une compétition : seuls les camps chargent leurs coachs.
+        const coaches = compact ? [] : coachesOf(c)
+        const when = (
+          <span className={styles.when}>
+            {isYear ? <span className={styles.fuzzy}>{t.dateTbd}</span> : (
+              <>
+                {dateSegmentsNoYear(c, lang).map((seg, n) => (
+                  <span key={n} className={seg.isMonth ? styles.month : undefined}>{seg.text}</span>
+                ))}
+                {/* L'année n'est plus écrite sur la ligne, le titre collant la
+                    porte ; au lecteur d'écran, elle reste dite. */}
+                <span className="sr-only"> {year}</span>
+              </>
+            )}
+          </span>
+        )
+        const delay = isNext && !isLive ? countdown(c, now) : null
         // Le titre d'année coiffe ses lignes : « 2027 » au-dessus des lignes de
         // 2027. Le repère « aujourd'hui » appartient à l'année en cours : posé
         // SOUS son titre quand la première ligne passée est de cette année-là,
@@ -188,6 +217,7 @@ export default function CompetitionRibbon({
           {firstPast && todayInYear && todayItem(false)}
           <li
             data-row=""
+            data-next={isNext ? '' : undefined}
             ref={i === anchorIdx ? anchorRef : undefined}
             // Les classes absentes sont filtrées : `styles.upcoming` n'existe pas
             // (l'état par défaut n'a pas de style propre) et interpolait la
@@ -198,9 +228,10 @@ export default function CompetitionRibbon({
               i % 2 ? styles.right : styles.left,
               c.cancelled && styles.cancelled,
               compact && styles.compact,
+              isNext && styles.next,
             ].filter(Boolean).join(' ')}
           >
-            <span className={styles.row}>
+            <Link to={toPath(c)} state={{ from: pathname }} className={styles.row}>
             {/* Sans logo propre à l'événement, celui du park.
                 `RemoteLogo` retombe sur les initiales quand le fichier a disparu du
                 bucket : un `<img>` brut laissait une case vide, et la ligne perdait
@@ -212,14 +243,14 @@ export default function CompetitionRibbon({
               emptyClassName={styles.nodeEmpty}
               fallback={<span className={styles.logoFallback} aria-hidden="true">{[...c.name].slice(0, 2).join('')}</span>}
             />
-            <Link to={toPath(c)} state={{ from: pathname }} className={styles.card}>
-              <span className={styles.when}>
-                {dateSegments(formatCompetitionDate(c, lang), lang).map((seg, n) => (
-                  <span key={n} className={seg.isMonth ? styles.month : undefined}>{seg.text}</span>
-                ))}
-                {isYear && <span className={styles.fuzzy}>{t.dateTbd}</span>}
+            <span className={styles.card}>
+              {/* Prochain rendez-vous sans affiche : la date est sur le panneau. */}
+              {(!isNext || c.poster_path) && when}
+              <span className={styles.name}>
+                {c.name}
+                {/* Le park passe à la ligne d'un bloc : « Hip-Notics » se coupait au tiret. */}
+                {parkInName && c.wakepark && <> — <span className={styles.park}>{c.wakepark}</span></>}
               </span>
-              <span className={styles.name}>{parkInName && c.wakepark ? `${c.name} — ${c.wakepark}` : c.name}</span>
               {/* Une seule ligne de méta, que le scotch « en live » ferme : il
                   partageait auparavant la colonne avec le nom, une ligne pour lui
                   seul sous une ligne à moitié vide. La forme compacte n'y garde
@@ -228,21 +259,54 @@ export default function CompetitionRibbon({
               {/* Rendue seulement si elle a un contenu : un camp en pleine forme
                   (wakepark déjà dans le nom, ni circuit ni fédération) laissait
                   sinon une ligne vide sous son nom. */}
-              {(c.cancelled || isLive || (!compact && ((!parkInName && c.wakepark) || c.tour_name || c.affiliation === 'federal'))) && (
+              {(c.cancelled || (isLive && !isNext) || (!compact && ((!parkInName && c.wakepark) || c.tour_name || c.affiliation === 'federal'))) && (
                 <span className={styles.meta}>
                   {c.cancelled && <span className={styles.cancelledTag}>{t.cancelled}</span>}
                   {!compact && !parkInName && c.wakepark && <span>{c.wakepark}</span>}
                   {!compact && c.tour_name && <span>{c.tour_name}</span>}
                   {!compact && c.affiliation === 'federal' && <span>{t.federal}</span>}
-                  {isLive && (
+                  {isLive && !isNext && (
                     <span className={styles.liveTape}>
                       <span className={styles.liveDot} aria-hidden="true" />{t.live}
                     </span>
                   )}
                 </span>
               )}
-            </Link>
+              {/* Les noms sont toujours écrits : un visage seul ne dit rien à qui ne
+                  le connaît pas. Au-delà de deux, les prénoms suffisent. */}
+              {coaches.length > 0 && (
+                <span className={styles.coaches}>
+                  <span className={styles.faces}>
+                    {coaches.map(p => <CoachAvatar key={p.id} coach={p} className={styles.face} />)}
+                  </span>
+                  <span className={styles.who}>
+                    <span className="sr-only">{t.withCoaches} </span>
+                    {coaches.map(p => (coaches.length > 2 ? p.name.split(' ')[0] : p.name)).join(', ')}
+                  </span>
+                </span>
+              )}
             </span>
+            {isNext && (
+              <span className={styles.poster}>
+                {/* Le scotch tient l'affiche ET porte le délai : un seul objet. */}
+                <span className={styles.tape}>
+                  <span>
+                    {isLive
+                      ? <><span className={styles.liveDot} aria-hidden="true" />{t.live}</>
+                      : t.countdown[delay.unit].replace('{n}', delay.n)}
+                  </span>
+                </span>
+                <RemoteLogo
+                  path={c.poster_path}
+                  className={styles.sheet}
+                  imgClassName={styles.sheetImg}
+                  emptyClassName={styles.blank}
+                  eager
+                  fallback={when}
+                />
+              </span>
+            )}
+            </Link>
           </li>
           {tailYearMark && yearItem(thisYear)}
           {lastAhead && todayItem(true)}

@@ -15,7 +15,19 @@
   gap: 28px 18px;
 }
 .card { display: flex; flex-direction: column; gap: 5px; }
-.photo { width: 100%; margin-bottom: 6px; }
+/* Le même tirage à marge blanche que dans le calendrier. L'inclinaison est plus
+   faible : à cette taille, 3° feraient une grille brouillonne. Deux classes, pour
+   l'emporter sur `.avatar` quel que soit l'ordre des feuilles. */
+.card .photo, .head .portrait {
+  aspect-ratio: .82;
+  border: 6px solid #fff;
+  box-shadow: 0 2px 5px rgba(42, 30, 48, .35);
+  transform: rotate(-1.2deg);
+}
+.card .photo { width: 100%; margin-bottom: 10px; }
+/* Cycles de 2 et de 3 superposés : ni rangée ni colonne ne penche d'un bloc. */
+.grid > li:nth-child(even) .photo { transform: rotate(1deg); }
+.grid > li:nth-child(3n) .photo { transform: rotate(-.5deg); }
 .name {
   font-family: var(--font-title);
   font-size: 23px;

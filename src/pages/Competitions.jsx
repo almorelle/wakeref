@@ -9,7 +9,7 @@ import styles from './Competitions.module.css'
 
 // `date_precision` doit rester dans le select : sans lui, le formateur laisserait
 // remonter le 31 décembre fictif des compétitions connues à l'année seule.
-const COLS = 'id, name, date_start, date_end, date_precision, affiliation, tour_name, cancelled, logo_path, ' + PARK_COLS
+const COLS = 'id, name, date_start, date_end, date_precision, affiliation, tour_name, cancelled, logo_path, poster_path, ' + PARK_COLS
 
 export default function Competitions() {
   const tr = useT()

@@ -176,3 +176,35 @@ export function dateSegments(text, lang = 'fr') {
     isMonth: months.includes(part),
   }))
 }
+
+/**
+ * La date SANS son année, en segments. Pour le fil, où le titre collant la porte
+ * déjà. Le quantième tient sur deux chiffres au plus : quatre chiffres sont
+ * toujours une année.
+ */
+export const dateSegmentsNoYear = (comp, lang = 'fr') =>
+  dateSegments(formatCompetitionDate(comp, lang).replace(/,? \d{4}/g, ''), lang)
+
+/**
+ * Les prochains rendez-vous d'un fil : tout ce qui est en cours ; à défaut, tout
+ * ce qui commence à la prochaine date. Les ex æquo sont TOUS rendus : en choisir
+ * un serait un classement. Annulés et dates connues à l'année seule exclus.
+ */
+export function nextEvents(rows, now = new Date()) {
+  const dated = (rows || []).filter(r => r.date_precision === 'day' && !r.cancelled)
+  const live = dated.filter(r => competitionState(r, now) === 'live')
+  if (live.length) return live
+  const ahead = dated.filter(r => competitionState(r, now) === 'upcoming')
+  const first = ahead.map(r => isoDay(r.date_start)).sort()[0]
+  return ahead.filter(r => isoDay(r.date_start) === first)
+}
+
+// Délai avant le début, dans l'unité la plus parlante. Le début est supposé à
+// venir. Les seuils garantissent un pluriel partout sauf à un jour.
+export function countdown(comp, now = new Date()) {
+  const days = Math.round((Date.parse(isoDay(comp.date_start)) - Date.parse(todayISO(now))) / 864e5)
+  if (days <= 1) return { unit: 'tomorrow', n: 1 }
+  if (days < 14) return { unit: 'days', n: days }
+  if (days < 60) return { unit: 'weeks', n: Math.round(days / 7) }
+  return { unit: 'months', n: Math.round(days / 30.4) }
+}

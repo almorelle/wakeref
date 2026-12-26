@@ -26,7 +26,8 @@ export default function Camps() {
     ;(async () => {
       const { data, error } = await supabase
         .from('camps')
-        .select(CAMP_LIST_COLS)
+        // L'affiche et les coachs ne servent qu'au fil : hors de CAMP_LIST_COLS.
+        .select(`${CAMP_LIST_COLS}, poster_path, camp_coaches(sort_order, coaches(id, name, photo_path))`)
         .eq('published', true)
         // Même double tri que l'agenda : le SQL décide de ce que le plafond coupe
         // (les plus anciens), `sortCompetitions` de l'ordre rendu (sur la fin).

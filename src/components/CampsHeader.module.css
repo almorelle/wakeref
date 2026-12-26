@@ -29,3 +29,10 @@
 }
 .views a:hover { color: var(--c-accent-ink); }
 .views a.on { background: var(--c-text); color: var(--c-bg); }
+
+/* Sur mobile, seule l'AUTRE vue est proposée : la bascule entière couvrait les
+   dates qui défilent dessous. Le contenu dit déjà quelle vue est ouverte. */
+@media (max-width: 800px) {
+  .views a { padding: 11px 13px 10px; }
+  .views a.on { display: none; }
+}
