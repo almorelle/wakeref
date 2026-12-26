@@ -111,6 +111,10 @@ Admin-only auth via Supabase email/password. `useAuth` (`src/hooks/useAuth.js`) 
 
 `AdminLayout` (`src/pages/admin/AdminLayout.jsx`) guards all `/admin/*` routes — redirects unauthenticated users to `/admin/login`.
 
+### Claude connector (`supabase/functions/mcp`)
+
+A personal MCP server, single user: the admin. Setup, revocation and rules in `docs/connecteur.md`. The Edge Function only relays the connector key; **the database checks it** (`private.require_connector()`, migration `0043`). Every `connector_*` function is `security definer` and granted to `anon`, so it must start with `perform private.require_connector();` or it is public. Never use the secret key there, and add no tool that updates, deletes or publishes.
+
 ### Routing
 
 Every route except `/` is lazy-loaded (`React.lazy` + `<Suspense>`). Three groups in `App.jsx`:

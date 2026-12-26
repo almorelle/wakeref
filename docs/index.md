@@ -31,6 +31,7 @@
 - [Development Guide](./development-guide.md)
 - [Deployment Guide](./deployment-guide.md)
 - [Backup & recovery](./recovery.md) (FR, hand-written)
+- [Claude connector](./connecteur.md) (FR, hand-written)
 
 ## Existing Documentation
 

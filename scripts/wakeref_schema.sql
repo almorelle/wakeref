@@ -11,6 +11,14 @@ CREATE TABLE private.admins (
 CREATE TABLE private.contact_sends (
                                      sent_at timestamp with time zone NOT NULL DEFAULT now()
 );
+-- Clés du connecteur Claude, empreintes seulement (migration 0043).
+CREATE TABLE private.connector_keys (
+                                     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+                                     name text NOT NULL CHECK (char_length(name) >= 1 AND char_length(name) <= 80),
+                                     key_hash bytea NOT NULL UNIQUE CHECK (octet_length(key_hash) = 32),
+                                     created_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     CONSTRAINT connector_keys_pkey PRIMARY KEY (id)
+);
 CREATE TABLE public.categories (
                                    id integer NOT NULL DEFAULT nextval('categories_id_seq'::regclass),
                                    name text NOT NULL UNIQUE,

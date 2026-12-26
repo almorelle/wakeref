@@ -145,7 +145,7 @@ Ne pas lancer `wakeref_post_restore.sql` ensuite : l'archive contient déjà tou
 - [ ] **Fichiers Storage** : les recopier dans `videos`, voir [Reprendre des fichiers](#reprendre-des-fichiers).
 - [ ] **Edge Functions et secrets** :
   ```bash
-  for f in send-contact notify-video-submission notify-competition-submission notify-camp-submission; do
+  for f in send-contact notify-video-submission notify-competition-submission notify-camp-submission mcp; do
     npx supabase functions deploy "$f" --no-verify-jwt --project-ref <ref>
   done
   npx supabase secrets set RESEND_API_KEY=… NOTIFY_EMAIL=… WAKEREF_HOOK_SECRET=<nouveau> --project-ref <ref>

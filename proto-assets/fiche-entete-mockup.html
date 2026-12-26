@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Maquette — en-tête des fiches compétition et camp</title>
+<!-- Les vrais tokens de l'app : la maquette suit src/index.css. -->
+<link rel="stylesheet" href="../src/index.css">
+<style>
+@font-face { font-family: 'Archivo'; font-weight: 100 900; src: url('../public/fonts/archivo-v25-latin-variable.woff2') format('woff2'); }
+@font-face { font-family: 'Bebas Neue'; src: url('../public/fonts/bebas-neue-v16-latin-regular.woff2') format('woff2'); }
+@font-face { font-family: 'Permanent Marker'; src: url('../public/fonts/permanent-marker-v16-latin-regular.woff2') format('woff2'); }
+
+/* ── Décor de la maquette ── */
+.outil { padding: 24px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; border-bottom: 1px solid var(--c-text); }
+.outil h1 { font: 400 30px/1 var(--font-title); text-transform: uppercase; }
+.outil button { padding: 9px 14px; border: 1px solid var(--c-text); background: none; color: var(--c-text); font: 700 12px var(--font-body); cursor: pointer; }
+.cas { padding: 28px 24px 8px; }
+.cas > h2 { font-size: 15px; } .cas > p { font-size: 14px; color: var(--c-muted); max-width: 70ch; }
+.cadres { display: flex; gap: 28px; align-items: flex-start; overflow-x: auto; padding: 16px 0 28px; }
+.cadre { flex: none; border: 1px solid var(--c-text); background: var(--c-bg); container-type: inline-size; overflow: hidden; }
+.mobile { width: 390px; } .desktop { width: 1100px; }
+
+/* ══════════ La fiche ══════════ */
+.fiche { max-width: var(--page-max); margin: 0 auto; padding: 16px 20px 40px; }
+.back { display: inline-block; padding: 8px 14px; border: 1px solid var(--c-rule); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.corps { display: grid; gap: 0; margin-top: 22px; }
+
+.when { font: 400 66px/.88 var(--font-title); text-transform: uppercase; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .16em; }
+.when .month { font-size: .54em; letter-spacing: .03em; color: var(--c-accent-ink); }
+.when .an { font-size: .54em; letter-spacing: .03em; color: var(--c-muted); }
+.past .when, .past .when .month { color: var(--c-muted); }
+.nom { font: 400 38px/.95 var(--font-title); letter-spacing: .01em; text-transform: uppercase; text-wrap: balance; margin-top: 8px; }
+.lieu { display: flex; align-items: center; gap: 13px; margin-top: 18px; font-size: 16px; }
+.print { display: block; flex: none; border: 3px solid #fff; background: #fff; box-shadow: 0 1px 2px rgba(42,30,48,.4); transform: rotate(-3deg); overflow: hidden; }
+.print img { width: 100%; height: 100%; display: block; }
+.lieu .print { width: 54px; height: 54px; } .lieu .print img { object-fit: contain; }
+.affil { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 16px; font-size: 13px; color: var(--c-muted); }
+.affil img { height: 28px; }
+.tout { display: inline-flex; align-items: center; min-height: 32px; margin-top: 4px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c-accent-ink); }
+
+.affiche { position: relative; width: 100%; max-width: 310px; margin: 40px 0 8px; transform: rotate(-1.2deg); }
+.affiche > img { width: 100%; height: auto; display: block; }
+.scotch { filter: var(--tape-shadow); white-space: nowrap; }
+.affiche .scotch { position: absolute; z-index: 1; top: -17px; left: 50%; transform: translateX(-50%) rotate(-2deg); }
+.scotch > span { display: block; padding: 7px 20px 6px; background: #fff; color: #2a1e30; clip-path: var(--tape-clip); font: 17px/1.3 var(--font-hand); }
+/* Presque tout au-dessus : le haut d'une affiche porte souvent sa date. */
+.scotch.vide > span { width: 92px; height: 24px; padding: 0; }
+.seul { display: inline-block; margin-bottom: 14px; transform: rotate(-2deg); }
+
+.suite { margin-top: 28px; padding-top: 24px; border-top: 1px dotted var(--c-rule); }
+.h { font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--c-muted); margin-bottom: 14px; }
+.coachs { display: grid; gap: 10px; margin-bottom: 22px; }
+.coach { display: flex; align-items: center; gap: 13px; padding: 9px 14px 9px 12px; border: 1px solid var(--c-text); background: var(--c-surface); font-size: 15px; }
+.coach .print { width: 54px; height: 66px; transform: rotate(-2deg); } .coach + .coach .print { transform: rotate(1.6deg); }
+.coach .print img { object-fit: cover; object-position: 50% 25%; }
+.fort { display: flex; padding: 1rem; border: 1px solid var(--c-text); background: var(--c-surface); margin-bottom: 22px; font-size: 15px; }
+.liens > div { display: flex; padding: .7rem .8rem; border-bottom: 1px dotted var(--c-rule); background: var(--c-surface); font-size: 14.5px; }
+.liens > div:last-child { border: 0; }
+.liens > .off { background: none; color: var(--c-muted); }
+.d { margin-left: auto; } .off .d { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+@container (min-width: 800px) {
+  .fiche { padding: 20px 20px 48px; }
+  .when { font-size: 104px; } .nom { font-size: 58px; }
+  /* Texte et liens à gauche, affiche à droite sur toute la hauteur. */
+  .avec .corps { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto 1fr; column-gap: 56px; }
+  .avec .affiche { grid-column: 2; grid-row: 1 / span 2; max-width: none; margin: 18px 0 0; transform: rotate(1.4deg); align-self: start; }
+  .avec .suite { grid-column: 1; }
+  .coachs { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="outil">
+  <h1>En-tête des fiches</h1>
+  <button type="button" id="theme">Changer de thème</button>
+</header>
+<main id="cas"></main>
+
+<script>
+const B = 'https://xntrvrdfbtouvulrdxid.supabase.co/storage/v1/object/public/videos/'
+const img = (p, alt = '') => `<img src="${B}${p}" alt="${alt}">`
+const lien = (t, off) => `<div class="${off ? 'off' : ''}"><span>${t}</span><span class="d">${off || '↗'}</span></div>`
+const federal = `<div class="affil">${img('competitions/ffsnw.png')}<span>Affiliée à la FFSNW ↗</span></div><span class="tout">Voir toutes les compétitions fédérales →</span>`
+const CAS = [
+  { titre: '1. Camp à venir, avec affiche', note: 'Date, nom, lieu, puis l’affiche scotchée qui porte le délai, comme dans le fil.',
+    back: 'Wake camps', jours: '13–20', mois: 'février', an: 2027, nom: 'EXO Wake Academy', park: 'Hip-Notics', logo: 'parks/c0aecfc6-bd29-4cbe-90bb-9bcc65c18e61.jpg',
+    affiche: 'camps/dc42be6c-f403-4ebf-8b02-1f00b7763c35-affiche.webp', scotch: 'Dans 7 semaines',
+    suite: `<p class="h">Coachs et infos</p><div class="coachs">
+      <div class="coach"><span class="print">${img('coachs/de98a157-4438-456a-8b18-01829f616faa.jpg')}</span>Lucas Menconi</div>
+      <div class="coach"><span class="print">${img('coachs/38806366-2015-4524-b12a-8e657b473646.jpg')}</span>Florent Lahondès</div></div>
+      <div class="liens">${lien('Inscription', 'Contacter l’organisateur·ice')}${lien('Infos')}${lien('Page de l’organisateur·ice')}${lien('Page du wakepark')}</div>` },
+  { titre: '2. Compétition à venir, sans affiche', note: 'Pas de colonne vide : le scotch se pose sur la date.',
+    back: 'Compétitions', jours: '22–24', mois: 'avril', an: 2027, nom: 'Le Klash', park: 'Le Kable', logo: 'parks/5f16f5f5-d3b8-4d8f-9bf7-7f507db8bf16.jpg',
+    scotch: 'Dans 4 mois', federal: true,
+    suite: `<p class="h">Liens</p><div class="liens">${lien('Infos')}${lien('Page de l’organisateur·ice')}${lien('Page du wakepark')}${lien('Live vidéo', 'À venir')}${lien('Live scoring', 'À venir')}${lien('Inscription', 'À venir')}</div>` },
+  { titre: '3. Compétition passée, avec affiche', note: 'Date en encre atténuée, comme le passé dans le fil. Le scotch tient l’affiche sans rien annoncer.',
+    back: 'Compétitions', jours: '23', mois: 'mai', an: 2026, nom: 'Championnat de ligue Occitanie 2026', park: 'Sailor Wake Park', logo: 'parks/4a075318-f676-4ec7-b837-d38cc3f7753e.jpg',
+    affiche: 'competitions/1788817572480.jpg', past: true, federal: true,
+    suite: `<p class="h">Liens</p><div class="fort"><span>Live scoring</span><span class="d">↗</span></div><div class="liens">${lien('Infos')}${lien('Page de l’organisateur·ice')}${lien('Page du wakepark')}${lien('Live vidéo', 'Non communiqué')}${lien('Inscription', 'Non communiqué')}</div>` },
+]
+const fiche = (c) => `<article class="fiche ${c.affiche ? 'avec' : ''} ${c.past ? 'past' : ''}">
+  <span class="back">← ${c.back}</span>
+  <div class="corps">
+    <div class="tete">
+      ${!c.affiche && c.scotch ? `<div class="scotch seul"><span>${c.scotch}</span></div>` : ''}
+      <p class="when"><span>${c.jours}</span><span class="month">${c.mois}</span><span class="an">${c.an}</span></p>
+      <h3 class="nom">${c.nom}</h3>
+      <div class="lieu"><span class="print">${img(c.logo)}</span>${c.park}</div>
+      ${c.federal ? federal : ''}
+    </div>
+    ${c.affiche ? `<div class="affiche"><div class="scotch ${c.scotch ? '' : 'vide'}"><span>${c.scotch || ''}</span></div>${img(c.affiche, `Affiche : ${c.nom}`)}</div>` : ''}
+    <div class="suite">${c.suite}</div>
+  </div></article>`
+document.getElementById('cas').innerHTML = CAS.map(c => `<section class="cas"><h2>${c.titre}</h2><p>${c.note}</p>
+  <div class="cadres"><div class="cadre mobile">${fiche(c)}</div><div class="cadre desktop">${fiche(c)}</div></div></section>`).join('')
+document.getElementById('theme').onclick = () => {
+  const h = document.documentElement; h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark'
+}
+</script>
+</body>
+</html>
