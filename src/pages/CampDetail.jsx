@@ -124,7 +124,7 @@ function CampDetail({ idSlug }) {
         {camp.poster_path && (
           <div className={styles.posterWrap}>
             {/* `eager` : l'affiche est en tête de page, la différer la retarderait. */}
-            <RemoteLogo path={camp.poster_path} imgClassName={styles.poster} eager />
+            <RemoteLogo path={camp.poster_path} alt={tr.posterAlt(camp.name)} imgClassName={styles.poster} eager />
           </div>
         )}
         <p className={styles.when}>

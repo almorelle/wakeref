@@ -1,5 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useT } from '../i18n/useT'
+import { useToast } from '../hooks/useToast'
+import ToastContainer from '../components/Toast'
 import SEO from '../components/SEO'
 import { GRIDS, GRID_OPTIONS } from '../lib/compoGrids'
 import styles from './CompositionSimple.module.css'
@@ -26,6 +28,8 @@ const loadStored = () => {
 // items de la grille et on lit la note /20. Non exposée dans le menu (/grille-composition-old).
 export default function CompositionSimple() {
   const tr = useT()
+  const { toasts, toast, dismiss } = useToast()
+  const undoResetRef = useRef(null)
   const [stored] = useState(loadStored)
   const [gridKey, setGridKey] = useState(stored?.gridKey || 'wakeboard')
   const [checked, setChecked] = useState(stored?.checked || {})
@@ -47,6 +51,11 @@ export default function CompositionSimple() {
   }, [grid, gridChecked])
 
   const toggle = (key) => {
+    // Une nouvelle saisie commence : « Annuler » l'écraserait.
+    if (undoResetRef.current !== null) {
+      dismiss(undoResetRef.current)
+      undoResetRef.current = null
+    }
     setChecked(prev => {
       const cur = { ...(prev[gridKey] || {}) }
       if (cur[key]) delete cur[key]
@@ -57,10 +66,16 @@ export default function CompositionSimple() {
 
   // Reset : vide uniquement la grille active (les autres restent intactes).
   const reset = () => {
+    const key = gridKey, before = checked[gridKey]
     setChecked(prev => {
       const next = { ...prev }
       delete next[gridKey]
       return next
+    })
+    undoResetRef.current = toast(tr.compoCleared, 'info', {
+      actionLabel: tr.undo,
+      onAction: () => setChecked(prev => ({ ...prev, [key]: before })),
+      duration: 6000,
     })
   }
 
@@ -74,6 +89,7 @@ export default function CompositionSimple() {
         path="/grille-composition-old"
         noindex
       />
+      <ToastContainer toasts={toasts} />
 
       {/* Sélecteur de grille (discipline / niveau) — menu déroulant compact. */}
       <div className={styles.gridSelect}>

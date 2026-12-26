@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import LangSwitcher from './LangSwitcher'
 import FigureCard from './FigureCard'
+import Spinner from './Spinner'
 import { searchFigures } from '../lib/searchFigures'
 import { useT } from '../i18n/useT'
 import { useTheme } from '../contexts/theme-context'
@@ -29,6 +30,17 @@ export default function Navbar() {
   const searchRef = useRef(null)
   const closeRef = useRef(null)
   const burgerRef = useRef(null)
+  const menuRef = useRef(null)
+
+  // Menu ouvert, tout ce qui l'entoure devient inerte : sans ça, Tab partait
+  // dans la page cachée dessous. Effet de layout, pour que l'inertie soit levée
+  // avant qu'on rende le focus au burger.
+  useLayoutEffect(() => {
+    if (!open) return
+    const around = [...menuRef.current.parentElement.children].filter(el => el !== menuRef.current)
+    around.forEach(el => { el.inert = true })
+    return () => around.forEach(el => { el.inert = false })
+  }, [open])
 
   // Barre transparente en haut de page (la couverture démarre sous elle), puis
   // fond papier translucide dès qu'on défile.
@@ -54,7 +66,11 @@ export default function Navbar() {
     if (!open) return
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const onKey = e => { if (e.key === 'Escape') setOpen(false) }
+    const onKey = e => {
+      if (e.key !== 'Escape') return
+      flushSync(() => setOpen(false))
+      burgerRef.current?.focus()
+    }
     window.addEventListener('keydown', onKey)
     // Filet de sécurité : le focus posé pendant le geste (openMenu) peut être
     // repris par le bouton cliqué selon l'ordre mousedown/click du navigateur.
@@ -85,7 +101,8 @@ export default function Navbar() {
 
   // À la fermeture, le focus revient sur le bouton qui a ouvert le menu.
   const closeMenu = () => {
-    setOpen(false)
+    // Rendu immédiat : tant que l'en-tête est `inert`, le burger refuse le focus.
+    flushSync(() => setOpen(false))
     burgerRef.current?.focus()
   }
 
@@ -137,6 +154,7 @@ export default function Navbar() {
         }`}
       >
         <button
+          type="button"
           ref={burgerRef}
           className={styles.burger}
           onClick={() => openMenu('close')}
@@ -173,6 +191,7 @@ export default function Navbar() {
 
       {/* Menu plein écran : entre par la gauche, occupe tout le papier. */}
       <div
+        ref={menuRef}
         id="wr-menu"
         className={`${styles.menu} ${open ? styles.menuOpen : ''}`}
         role="dialog"
@@ -223,12 +242,17 @@ export default function Navbar() {
             six titres pleine page les repousseraient sous la ligne de flottaison. */}
         {/* Un résultat déjà ouvert ne change pas d'URL : la fermeture par
             changement de route ne suffit pas, on ferme sur le clic du lien. */}
+        <p className="sr-only" role="status">
+          {searchingNow && !searching && results
+            ? (results.length ? tr.figureCount(results.length) : tr.noResults(menuQuery.trim()))
+            : ''}
+        </p>
         {searchingNow ? (
           <div
             className={styles.menuResults}
             onClick={e => { if (e.target.closest('a')) setOpen(false) }}
           >
-            {searching && <span className="spinner" />}
+            {searching && <Spinner />}
             {!searching && results?.length === 0 && (
               <p className={styles.menuEmpty}>{tr.noResults(menuQuery.trim())}</p>
             )}

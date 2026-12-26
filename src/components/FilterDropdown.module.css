@@ -91,6 +91,7 @@
   gap: 0;
   max-height: 320px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .cols2 { grid-template-columns: 1fr 1fr; column-gap: 14px; }
 .optionAll { grid-column: 1 / -1; }
@@ -122,16 +123,18 @@
   font-size: 13.5px;
   text-align: left;
   cursor: pointer;
-  transition: color var(--t-fast), padding-left var(--t-fast);
+  transition: color var(--t-fast), border-color var(--t-fast);
 }
 .option:hover,
 .option:focus-visible {
   color: var(--c-accent-ink);
-  padding-left: 12px;
+  border-bottom-color: var(--c-accent);
   outline: none;
 }
+.option:hover .optionLabel,
+.option:focus-visible .optionLabel { transform: translateX(6px); }
 .optionSel { color: var(--c-text); font-weight: 600; }
-.optionLabel { flex: 1; }
+.optionLabel { flex: 1; transition: transform var(--t-fast); }
 .checkIcon {
   color: var(--c-accent);
   flex-shrink: 0;

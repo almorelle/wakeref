@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useT } from '../i18n/useT'
 import styles from './NotFound.module.css'
 import Icon from '../components/Icon'
@@ -21,9 +21,9 @@ export default function NotFound() {
         <h1 className={styles.title}>{tr.notFoundTitle}</h1>
         <p className={styles.sub}>{tr.notFoundSub}</p>
         <div className={styles.actions}>
-          <button className="btn btn-primary" onClick={() => navigate('/')}>
+          <Link to="/" className="btn btn-primary">
             <Icon name="home" /> {tr.notFoundHome}
-          </button>
+          </Link>
           <button className="btn btn-ghost" onClick={() => navigate(-1)}>
             <Icon name="arrow-left" /> {tr.back}
           </button>

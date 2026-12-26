@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useToast } from '../hooks/useToast'
 import ToastContainer from '../components/Toast'
 import Icon from '../components/Icon'
@@ -77,6 +78,8 @@ function Compo({ id }) {
   const [resetNonce, setResetNonce]   = useState(0)
   // Contenu du run partagé tel que reçu : sert à savoir s'il a été modifié.
   const [sharedSig, setSharedSig]     = useState(() => signature('', EMPTY_RUN, 'wakeboard'))
+  // Même seuil que Compo.module.css : le détail ne se replie que sous 700px.
+  const foldable = useMediaQuery('(max-width: 700px)')
   const undoResetRef = useRef(null) // toast « Annuler » de l'effacement en cours
 
   // Grille active : pilote la couleur de discipline et le verrouillage du
@@ -219,6 +222,7 @@ function Compo({ id }) {
 
   // Glow the save button once the run is worth keeping (3+ tricks), but not when
   // it's already saved/unchanged or the save panel is already open.
+  const ScoreHeader = foldable ? 'button' : 'div'
   const showSaveHint = itemCount >= 3 && !linkValid && !showSave
 
   return (
@@ -263,6 +267,7 @@ function Compo({ id }) {
                 <button
                   key={key}
                   className={`${styles.gridTab} ${gridKey === key ? styles.gridTabActive : ''}`}
+                  aria-pressed={gridKey === key}
                   onClick={() => changeGrid(key)}
                   disabled={locked}
                   title={locked ? tr.compoGridLocked : undefined}
@@ -296,7 +301,7 @@ function Compo({ id }) {
               <div className={styles.saveActions}>
                 <button className="btn btn-ghost btn-sm" onClick={() => setShowSave(false)}>{tr.cancel}</button>
                 <button className="btn btn-primary btn-sm" disabled={saving} onClick={saveRun}>
-                  {saving ? <span className={styles.spinner} /> : tr.compoSaveConfirm}
+                  {saving ? tr.compoSaving : tr.compoSaveConfirm}
                 </button>
               </div>
             </div>
@@ -304,10 +309,10 @@ function Compo({ id }) {
 
           {/* Lien de partage après sauvegarde */}
           {linkValid && (
-            <div className={styles.sharePanel}>
+            <div className={styles.sharePanel} role="status">
               <p className={styles.shareTitle}>{tr.compoSavedTitle}</p>
               <div className={styles.shareRow}>
-                <input className="input" type="text" value={shareUrl} readOnly onFocus={e => e.target.select()} />
+                <input className="input" type="text" aria-label={tr.compoShareLabel} value={shareUrl} readOnly onFocus={e => e.target.select()} />
                 <button className="btn btn-primary btn-sm" onClick={copyLink}>{tr.compoCopyLink}</button>
               </div>
             </div>
@@ -327,10 +332,13 @@ function Compo({ id }) {
         <div className={styles.right}>
           {/* En-tête de discipline : signe le run dans la couleur de la grille. */}
           <span className={styles.disciplineTag}>{tr.compoGrids?.[gridKey] || gridKey}</span>
-          <button
+          <ScoreHeader
             className={styles.scoreHeader}
-            onClick={() => setDetailsOpen(o => !o)}
-            aria-expanded={detailsOpen}
+            {...(foldable && {
+              type: 'button',
+              onClick: () => setDetailsOpen(o => !o),
+              'aria-expanded': detailsOpen,
+            })}
           >
             <span className={styles.scoreTotal}>{score20}</span>
             <span className={styles.scoreMax}>/20</span>
@@ -338,7 +346,7 @@ function Compo({ id }) {
               name="chevron-right"
               className={`${styles.scoreToggle} ${detailsOpen ? styles.scoreToggleOpen : ''}`}
             />
-          </button>
+          </ScoreHeader>
           <div className={`${styles.scoreDetails} ${detailsOpen ? '' : styles.scoreDetailsCollapsed}`}>
             {grid.map(({ section, items }) => (
               <div key={section} className={styles.scoreSection}>

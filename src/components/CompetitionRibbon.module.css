@@ -212,8 +212,9 @@
 
 /* ══════════════ Le prochain rendez-vous ══════════════
    Sa ligne s'ouvre à sa place dans le fil : texte d'un côté, affiche de l'autre.
-   `scroll-margin-top` : barre de navigation + étiquette d'année collante. */
-.next { padding: 2.2rem 0 2.6rem; scroll-margin-top: calc(var(--nav-h) + 1.25rem); }
+   `scroll-margin-top` : l'étiquette d'année collante ; la barre de navigation est
+   déjà comptée par le `scroll-padding-top` de la page. */
+.next { padding: 2.2rem 0 2.6rem; scroll-margin-top: .75rem; }
 .next .when { font-size: 84px; }
 .next .name { font-size: 36px; line-height: 1; }
 .next .meta { font-size: 14.5px; margin-top: 4px; }

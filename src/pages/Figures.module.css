@@ -60,8 +60,8 @@
   transition: border-color var(--t-fast);
 }
 .searchWrap:focus-within { border-bottom-color: var(--c-accent); }
-.searchWrap i { color: var(--c-text); flex-shrink: 0; transition: color var(--t-fast); }
-.searchWrap:focus-within i { color: var(--c-accent); }
+.searchWrap > svg { color: var(--c-text); flex-shrink: 0; transition: color var(--t-fast); }
+.searchWrap:focus-within > svg { color: var(--c-accent); }
 
 .searchInput {
   flex: 1;

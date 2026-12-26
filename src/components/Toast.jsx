@@ -1,9 +1,9 @@
 import Icon from './Icon'
 
 export default function ToastContainer({ toasts }) {
-  if (!toasts.length) return null
+  // Monté même vide : une zone `aria-live` n'annonce que ce qui s'y ajoute.
   return (
-    <div className="toast-container">
+    <div className="toast-container" aria-live="polite">
       {toasts.map(t => (
         <div key={t.id} className={`toast ${t.type}`}>
           <Icon name={t.type === 'success' ? 'check' : t.type === 'error' ? 'x' : 'info-circle'} />

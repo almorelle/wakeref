@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { searchFigures } from '../lib/searchFigures'
 import FigureCard from '../components/FigureCard'
+import Spinner from '../components/Spinner'
 import FilterDropdown from '../components/FilterDropdown'
 import { useT } from '../i18n/useT'
 import { CATEGORIES } from '../data/categories'
@@ -111,6 +112,12 @@ export default function Figures() {
     setSearchParams(p)
   }
 
+  const enRecherche = query.trim().length > 0
+  const liste = enRecherche ? (searching ? null : searchResults) : (loading ? null : figures)
+  const annonce = !liste ? ''
+    : liste.length ? tr.figureCount(liste.length)
+      : enRecherche ? tr.noResults(query) : tr.noFiguresInCat
+
   return (
     <div className={styles.page}>
       <SEO
@@ -185,14 +192,16 @@ export default function Figures() {
       </div>
 
       <div className="page-container">
+        {/* Toujours montée : une zone insérée avec son texte n'est pas annoncée. */}
+        <p className="sr-only" role="status">{annonce}</p>
         {query.trim() ? (
           <>
-            {searching && <span className="spinner" />}
+            {searching && <Spinner />}
             {!searching && searchResults?.length === 0 && (
               <p className={styles.empty}>{tr.noResults(query)}</p>
             )}
             {!searching && searchResults?.length > 0 && (
-              <p className={styles.count} aria-live="polite">{tr.figureCount(searchResults.length)}</p>
+              <p className={styles.count}>{tr.figureCount(searchResults.length)}</p>
             )}
             <div className={styles.list}>
               {!searching && searchResults?.map((f, i) => <FigureCard key={f.id} figure={f} index={i} />)}
@@ -200,12 +209,12 @@ export default function Figures() {
           </>
         ) : (
           <>
-            {loading && <span className="spinner" />}
+            {loading && <Spinner />}
             {!loading && figures.length === 0 && (
               <p className={styles.empty}>{tr.noFiguresInCat}</p>
             )}
             {!loading && figures.length > 0 && (
-              <p className={styles.count} aria-live="polite">{tr.figureCount(figures.length)}</p>
+              <p className={styles.count}>{tr.figureCount(figures.length)}</p>
             )}
             <div className={styles.list}>
               {figures.map((f, i) => <FigureCard key={f.id} figure={f} index={i} />)}

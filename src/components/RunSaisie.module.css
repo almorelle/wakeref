@@ -27,11 +27,11 @@
   padding: 9px 12px;
   cursor: pointer;
   border-bottom: 1px dotted var(--c-rule);
-  transition: color var(--t-fast), padding-left var(--t-fast);
+  transition: color var(--t-fast);
   text-align: left;
 }
 .suggestion:last-child { border-bottom: none; }
-.suggestion:hover { padding-left: 18px; }
+.suggestion:hover .suggName { transform: translateX(6px); }
 
 .suggName {
   font-family: var(--font-title);
@@ -41,6 +41,7 @@
   letter-spacing: .01em;
   text-transform: uppercase;
   color: var(--c-text);
+  transition: transform var(--t-fast);
 }
 .suggCat {
   font-size: 10px;
@@ -51,8 +52,7 @@
   flex-shrink: 0;
 }
 
-.suggestionHighlight { padding-left: 18px; }
-.suggestionHighlight .suggName { color: var(--c-accent-ink); }
+.suggestionHighlight .suggName { transform: translateX(6px); color: var(--c-accent-ink); }
 
 .spinner {
   width: 16px; height: 16px;

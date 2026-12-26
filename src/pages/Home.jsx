@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { searchFigures } from '../lib/searchFigures'
 import FigureCard from '../components/FigureCard'
+import Spinner from '../components/Spinner'
 import { useT } from '../i18n/useT'
+import { useLanguage } from '../contexts/language-context'
 import { externalUrl } from '../lib/url'
 import { HERO_CLIP_IDS, HERO_FIRST, MODULE_IMAGE_DIR } from '../data/heroClips'
 import useScrollDrive from '../hooks/useScrollDrive'
@@ -182,7 +184,6 @@ export default function Home() {
   // changement — l'effet de lecture se rejoue aussi quand la liste s'allonge.
   const dernierIdx = useRef(-1)
   const modulesRef = useRef(null)
-  const navigate = useNavigate()
   const tr = useT()
 
   // Dès la première frappe, la page bascule en mode recherche : la couverture
@@ -191,6 +192,7 @@ export default function Home() {
 
   // Couverture à l'arrêt : choix du visiteur s'il en a fait un, sinon le réglage
   // système « réduire les animations ».
+  const { lang } = useLanguage()
   const sobre = useReducedMotion()
   const [pauseChoisie, setPauseChoisie] = useState(null)
   const heroPaused = pauseChoisie ?? sobre
@@ -523,9 +525,14 @@ export default function Home() {
       </header>
 
       <div className="page-container">
+        <p className="sr-only" role="status">
+          {hasQuery && !searching && searchResults
+            ? (searchResults.length ? tr.figureCount(searchResults.length) : tr.noResults(query))
+            : ''}
+        </p>
         {hasQuery && (
           <div className={styles.results}>
-            {searching && <span className="spinner" />}
+            {searching && <Spinner />}
             {!searching && searchResults?.length === 0 && (
               <p className={styles.empty}>{tr.noResults(query)}</p>
             )}
@@ -542,7 +549,7 @@ export default function Home() {
             {/* ── Les modules, en blocs empilés qui alternent ── */}
             <nav ref={modulesRef} className={styles.modules} aria-label={tr.summary}>
               {modules.map((m, i) => (
-                <button key={m.to} className={styles.mod} onClick={() => navigate(m.to)}>
+                <Link key={m.to} to={m.to} className={styles.mod}>
                   <span className={styles.modImg}>
                     <img
                       src={storageUrl(`${MODULE_IMAGE_DIR}/${m.img}.jpg`)}
@@ -565,7 +572,7 @@ export default function Home() {
                     <span className={styles.modText}>{m.sub}</span>
                     <span className={styles.modGo}>{tr.open} <Icon name="arrow-right" size={15} /></span>
                   </span>
-                </button>
+                </Link>
               ))}
             </nav>
 
@@ -601,9 +608,9 @@ export default function Home() {
               <div className={styles.ctaBody}>
                 <h2 className={styles.ctaTitle}>{tr.ctaTitle}</h2>
                 <p className={styles.ctaText}>{tr.ctaText}</p>
-                <button className={`btn btn-submit ${styles.ctaBtn}`} onClick={() => navigate('/submit')}>
+                <Link to="/submit" className={`btn btn-submit ${styles.ctaBtn}`}>
                   <Icon name="upload" size={16} /> {tr.ctaButton}
-                </button>
+                </Link>
               </div>
               {}
               <div className={styles.ctaStats}>
@@ -612,7 +619,7 @@ export default function Home() {
                   <span className={styles.ctaLabel}>{tr.ctaFiguresLabel}</span>
                 </div>
                 <div className={styles.ctaStat}>
-                  <span className={styles.ctaNum}>{stats ? `${stats.pct}%` : '\u00a0'}</span>
+                  <span className={styles.ctaNum}>{stats ? new Intl.NumberFormat(lang, { style: 'percent' }).format(stats.pct / 100) : '\u00a0'}</span>
                   <span className={styles.ctaLabel}>{tr.ctaVideosLabel}</span>
                 </div>
               </div>
@@ -624,7 +631,7 @@ export default function Home() {
               rel="noopener noreferrer"
               className={styles.wctBanner}
             >
-              <img src="/wct-logo.png" alt="World Cable Tricks" className={styles.wctLogo} />
+              <img src="/wct-logo.png" alt="World Cable Tricks" width={48} height={48} loading="lazy" className={styles.wctLogo} />
               <div className={styles.wctBody}>
                 <p className={styles.wctTitle}>{tr.wctTitle}</p>
                 <p className={styles.wctText}>{tr.wctText}</p>

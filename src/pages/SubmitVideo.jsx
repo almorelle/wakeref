@@ -1,4 +1,4 @@
-import { useId, useState, useEffect } from 'react'
+import { useId, useRef, useState, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
@@ -22,6 +22,9 @@ export default function SubmitVideo() {
     caption: '',
   })
   const [status, setStatus] = useState('idle') // idle | sending | success | flood | error
+  // Le formulaire disparaît avec le bouton : le focus suit la confirmation.
+  const successRef = useRef(null)
+  useEffect(() => { if (status === 'success') successRef.current?.focus() }, [status])
 
   useEffect(() => {
     supabase.from('figures').select('id, name, slug').order('name').then(({ data }) => {
@@ -67,7 +70,7 @@ export default function SubmitVideo() {
         </div>
 
         {status === 'success' ? (
-          <div className={styles.success}>
+          <div className={styles.success} role="status" tabIndex={-1} ref={successRef}>
             <Icon name="check" size={34} className={styles.successIcon} />
             <p>{tr.submitSuccess}</p>
             <Link to="/figures" className="btn btn-ghost">{tr.figures}</Link>
@@ -78,6 +81,7 @@ export default function SubmitVideo() {
               <label htmlFor={`${id}-figure`}>{tr.submitFigure} *</label>
               <select
                 id={`${id}-figure`}
+                name="figure_id"
                 className="input"
                 required
                 value={form.figure_id}
@@ -94,6 +98,8 @@ export default function SubmitVideo() {
               <label htmlFor={`${id}-url`}>{tr.submitUrl} *</label>
               <input
                 id={`${id}-url`}
+                name="source_url"
+                autoComplete="off"
                 className="input"
                 type="url"
                 required
@@ -107,6 +113,8 @@ export default function SubmitVideo() {
               <label htmlFor={`${id}-title`}>{tr.submitVideoTitle}</label>
               <input
                 id={`${id}-title`}
+                name="title"
+                autoComplete="off"
                 className="input"
                 type="text"
                 placeholder={tr.submitVideoTitlePh}
@@ -120,6 +128,8 @@ export default function SubmitVideo() {
                 <label htmlFor={`${id}-creator`}>{tr.submitCreator}</label>
                 <input
                   id={`${id}-creator`}
+                  name="creator_name"
+                  autoComplete="off"
                   className="input"
                   type="text"
                   placeholder={tr.submitCreatorPh}
@@ -131,6 +141,8 @@ export default function SubmitVideo() {
                 <label htmlFor={`${id}-creator-url`}>{tr.submitCreatorUrl}</label>
                 <input
                   id={`${id}-creator-url`}
+                  name="creator_url"
+                  autoComplete="off"
                   className="input"
                   type="url"
                   placeholder="https://instagram.com/…"
@@ -144,6 +156,7 @@ export default function SubmitVideo() {
               <label htmlFor={`${id}-caption`}>{tr.submitCaption}</label>
               <textarea
                 id={`${id}-caption`}
+                name="caption"
                 className={`input ${styles.textarea}`}
                 rows={3}
                 placeholder={tr.submitCaptionPh}
@@ -161,10 +174,10 @@ export default function SubmitVideo() {
             </p>
 
             {status === 'flood' && (
-              <p className={styles.error}>{tr.submitFlood}</p>
+              <p className={styles.error} role="alert">{tr.submitFlood}</p>
             )}
             {status === 'error' && (
-              <p className={styles.error}>{tr.submitError}</p>
+              <p className={styles.error} role="alert">{tr.submitError}</p>
             )}
 
             <button

@@ -392,7 +392,7 @@ a.treeNode:hover { border-color: var(--c-accent); color: var(--c-accent-ink); }
   color: var(--c-muted);
   transition: color var(--t-fast);
 }
-.creator:hover { color: var(--c-accent-ink); }
+a.creator:hover { color: var(--c-accent-ink); }
 .creator i { font-size: 14px; }
 .sourceLink {
   font-size: 11px;
@@ -466,6 +466,10 @@ a.treeNode:hover { border-color: var(--c-accent); color: var(--c-accent-ink); }
   padding: 1.5rem;
   width: 100%;
   max-width: 480px;
+  /* Écran bas : c'est le feuillet qui défile, son titre reste atteignable. */
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: slideUp .2s ease;
 }
 @keyframes slideUp {

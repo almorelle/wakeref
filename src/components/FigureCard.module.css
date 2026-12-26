@@ -8,7 +8,11 @@
   align-items: center;
   gap: 14px;
   cursor: pointer;
-  transition: padding-left var(--t-fast), border-color var(--t-fast);
+  transition: border-color var(--t-fast);
+  /* Catalogue entier dans une seule liste : les lignes hors écran ne sont ni
+     mises en page ni peintes. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
   user-select: none;
   /* Révélation décalée à l'apparition. Les 13 premières lignes cascadent ;
      au-delà, délai négatif → animation déjà terminée (fill: both), pas de pop
@@ -19,7 +23,6 @@
 /* Au survol la ligne s'indente légèrement et le filet passe en trait plein :
    l'équivalent papier d'un état actif, sans fond ni ombre. */
 .card:hover {
-  padding-left: 8px;
   border-bottom-style: solid;
   border-bottom-color: var(--c-accent);
 }
@@ -29,7 +32,8 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.body { flex: 1; min-width: 0; }
+.body { flex: 1; min-width: 0; transition: transform var(--t-fast); }
+.card:hover .body { transform: translateX(6px); }
 .name {
   font-family: var(--font-title);
   font-size: 25px;

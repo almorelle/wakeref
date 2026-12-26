@@ -8,6 +8,7 @@ import { useT } from '../i18n/useT'
 import { useLocalizedField } from '../contexts/language-context'
 import SEO from '../components/SEO'
 import VideoCard from '../components/VideoCards'
+import Spinner from '../components/Spinner'
 import { useInView } from '../hooks/useInView'
 import { reducedMotion } from '../hooks/useReducedMotion'
 import styles from './FigureDetail.module.css'
@@ -21,6 +22,7 @@ import { decomposeTrick, rotationIcon } from '../lib/trickDecomposition'
 // Vidéo uploadée : poster (1re frame), aperçu muet en boucle au survol, et
 // lecture pleine (son + contrôles) au clic. Metadata chargée seulement en vue.
 function UploadVideo({ url }) {
+  const tr = useT()
   const [ref, inView] = useInView()
   const videoRef = useRef(null)
   const [active, setActive] = useState(false)
@@ -53,12 +55,26 @@ function UploadVideo({ url }) {
         />
       )}
       {!active && (
-        <button type="button" className={videoStyles.mediaScrim} onClick={activate} aria-label="Lire la vidéo">
+        <button type="button" className={videoStyles.mediaScrim} onClick={activate} aria-label={tr.playVideo}>
           <span className={videoStyles.instaPlay}><Icon name="player-play" /></span>
         </button>
       )}
     </div>
   )
+}
+
+// Sans profil connu, l'auteur·ice reste crédité·e, sans lien mort.
+function Creator({ video }) {
+  const url = externalUrl(video.creator_url, { ref: true })
+  const credit = (
+    <>
+      <Icon name={video.source_type === 'instagram' ? 'brand-instagram' : video.source_type === 'youtube' ? 'brand-youtube' : 'video'} />
+      {video.creator_name}
+    </>
+  )
+  return url
+    ? <a href={url} target="_blank" rel="noopener noreferrer" className={styles.creator}>{credit}</a>
+    : <span className={styles.creator}>{credit}</span>
 }
 
 export default function FigureDetail() {
@@ -125,9 +141,10 @@ export default function FigureDetail() {
     const url = window.location.href
     const text = figure.name
     if (navigator.share) {
-      await navigator.share({ title: text, url })
+      // Fermer la feuille de partage rejette la promesse : ce n'est pas une erreur.
+      try { await navigator.share({ title: text, url }) } catch { /* annulé */ }
     } else {
-      await navigator.clipboard.writeText(url)
+      try { await navigator.clipboard.writeText(url) } catch { return }
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }
@@ -187,7 +204,7 @@ export default function FigureDetail() {
     return <div className={videoStyles.videoPlaceholder}><Icon name="player-play" /></div>
   }
 
-  if (loading) return <span className="spinner" />
+  if (loading) return <Spinner />
   if (!figure) return (
     <div className={styles.page}>
       <div className={styles.header}>
@@ -198,12 +215,12 @@ export default function FigureDetail() {
       <div className="page-container">
         <div className={styles.notFound}>
           <span className={styles.notFoundIcon}>🤷</span>
-          <h2 className={styles.notFoundTitle}>{tr.notFound}</h2>
+          <h1 className={styles.notFoundTitle}>{tr.notFound}</h1>
           <p className={styles.notFoundText}>{tr.notFoundSub}</p>
           <div className={styles.notFoundActions}>
-            <button className="btn btn-primary" onClick={() => navigate('/figures')}>
+            <Link to="/figures" className="btn btn-primary">
               <Icon name="list" /> {tr.figures}
-            </button>
+            </Link>
             <button className="btn btn-ghost" onClick={() => navigate(-1)}>
               <Icon name="arrow-left" /> {tr.back}
             </button>
@@ -335,6 +352,7 @@ export default function FigureDetail() {
             <Icon name={copied ? 'check' : 'share-3'} size={15} />
             <span>{copied ? tr.copied : tr.share}</span>
           </button>
+          <span className="sr-only" role="status">{copied ? tr.copied : ''}</span>
         </div>
       </div>
 
@@ -475,12 +493,7 @@ export default function FigureDetail() {
                     {renderVideoMedia(v)}
                     <div className={styles.videoMeta}>
                       {v.title && <p className={styles.videoTitle}>{v.title}</p>}
-                      {v.creator_name && (
-                        <a href={externalUrl(v.creator_url, { ref: true }) || '#'} target="_blank" rel="noopener noreferrer" className={styles.creator}>
-                          <Icon name={v.source_type === 'instagram' ? 'brand-instagram' : v.source_type === 'youtube' ? 'brand-youtube' : 'video'} />
-                          {v.creator_name}
-                        </a>
-                      )}
+                      {v.creator_name && <Creator video={v} />}
                       {v.source_type === 'upload' && v.source_url && (
                         <a href={externalUrl(v.source_url, { ref: true })} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
                           {tr.originalSource} <Icon name="external-link" />
@@ -565,17 +578,17 @@ function TakedownDialog({ form, setForm, sent, error, sending, onSubmit, onClose
               <p className={styles.takedownInfo}>{tr.takedownInfo}</p>
               <div className="field">
                 <label htmlFor={`${id}-name`}>{tr.takedownName}</label>
-                <input id={`${id}-name`} className="input" type="text" placeholder={tr.takedownNamePh}
+                <input id={`${id}-name`} name="name" autoComplete="name" className="input" type="text" placeholder={tr.takedownNamePh}
                   value={form.name} onChange={set('name')} />
               </div>
               <div className="field">
                 <label htmlFor={`${id}-email`}>{tr.takedownEmail} *</label>
-                <input id={`${id}-email`} className="input" type="email" required placeholder="email@example.com"
+                <input id={`${id}-email`} name="email" autoComplete="email" spellCheck={false} className="input" type="email" required placeholder="email@example.com"
                   value={form.email} onChange={set('email')} />
               </div>
               <div className="field">
                 <label htmlFor={`${id}-message`}>{tr.takedownMessage}</label>
-                <textarea id={`${id}-message`} className={`input ${styles.takedownTextarea}`} rows={3} placeholder={tr.takedownMsgPh}
+                <textarea id={`${id}-message`} name="message" className={`input ${styles.takedownTextarea}`} rows={3} placeholder={tr.takedownMsgPh}
                   value={form.message} onChange={set('message')} />
               </div>
               {error && (

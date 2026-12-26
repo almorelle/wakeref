@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { searchFigures } from '../lib/searchFigures'
 import { GRIDS, WS_JIB_TRICKS, JIB_SLUGS, JIB_SLUGS_SEATED, jibFigureLabel } from '../lib/compoGrids'
 import { useT } from '../i18n/useT'
@@ -35,6 +35,7 @@ const OptBtn = ({ active, onClick, children }) => (
   <button
     type="button"
     className={`${styles.optBtn} ${active ? styles.optSelected : ''}`}
+    aria-pressed={!!active}
     onClick={onClick}
   >{children}</button>
 )
@@ -134,6 +135,7 @@ function JibForm({ tr, approachOptions, figures, tricks, onConfirm, onCancel }) 
 
 // ── Formulaire Autre figure (texte libre) ────────────────────
 function OtherForm({ tr, onConfirm, onCancel }) {
+  const id = useId()
   const [name, setName] = useState('')
   const valid = name.trim().length > 0
   const confirm = () => { if (valid) onConfirm(name.trim()) }
@@ -142,8 +144,9 @@ function OtherForm({ tr, onConfirm, onCancel }) {
     <div className={styles.pending}>
       <p className={styles.pendingTitle}>{tr.compoOther}</p>
       <div className={styles.questionRow}>
-        <span className={styles.questionLabel}>{tr.compoOtherLabel}</span>
+        <label className={styles.questionLabel} htmlFor={id}>{tr.compoOtherLabel}</label>
         <input
+          id={id}
           className="input"
           type="text"
           placeholder={tr.compoOtherPlaceholder}
@@ -206,12 +209,33 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
   const seatedApproach = activeGrid.discipline === 'seated'
   const gridSupportsRewind = activeGrid.sections.some(s => s.items.some(i => i.key === 'seated_rewind'))
 
-  const search = async (q) => {
+  const listId = useId()
+  const timerRef = useRef(null)
+  const searchSeq = useRef(0) // périme les réponses d'une recherche dépassée
+
+  const clearSearch = () => {
+    clearTimeout(timerRef.current)
+    searchSeq.current++
+    setQuery('')
+    setSuggestions([])
+    setHighlightIdx(-1)
+    setSearching(false)
+  }
+  const cancelSearch = () => { setAddMode(null); clearSearch() }
+
+  const search = (q) => {
+    if (!q.trim()) { clearSearch(); setQuery(q); return }
     setHighlightIdx(-1)
     setQuery(q)
-    if (!q.trim()) { setSuggestions([]); return }
     setSearching(true)
-    const data = await searchFigures(q.trim())
+    clearTimeout(timerRef.current)
+    const seq = ++searchSeq.current
+    timerRef.current = setTimeout(() => runSearch(q.trim(), seq), 250)
+  }
+
+  const runSearch = async (q, seq) => {
+    const data = await searchFigures(q)
+    if (seq !== searchSeq.current) return
     let results = data.map(parseFigure)
     // Restreint à la discipline de la grille active, en plus du filtre de contexte.
     if (addMode) {
@@ -224,9 +248,7 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
   }
 
   const selectFigure = (fig) => {
-    setQuery('')
-    setSuggestions([])
-    setHighlightIdx(-1)
+    clearSearch()
 
     const questions = []
     // Un trick à plat n'a pas de côté de câble pertinent → on ne demande pas
@@ -401,6 +423,12 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
               className="input"
               type="text"
               placeholder={tr.compoAdd}
+              aria-label={tr.compoAdd}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={suggestions.length > 0}
+              aria-controls={listId}
+              aria-activedescendant={highlightIdx >= 0 ? `${listId}-${highlightIdx}` : undefined}
               value={query}
               onChange={e => search(e.target.value)}
               autoComplete="off"
@@ -409,16 +437,20 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
                 if (e.key === 'ArrowDown') { e.preventDefault(); setHighlightIdx(i => Math.min(i + 1, suggestions.length - 1)) }
                 else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlightIdx(i => Math.max(i - 1, 0)) }
                 else if (e.key === 'Enter' && highlightIdx >= 0) { e.preventDefault(); selectFigure(suggestions[highlightIdx]) }
-                else if (e.key === 'Escape') { setAddMode(null); setQuery(''); setSuggestions([]) }
+                else if (e.key === 'Escape') cancelSearch()
               }}
             />
             {searching && <span className={styles.spinner} />}
             {suggestions.length > 0 && (
-              <div className={styles.suggestions}>
+              <div className={styles.suggestions} id={listId} role="listbox" aria-label={tr.compoAdd}>
                 {suggestions.map((f, idx) => (
                   <button
                     type="button"
                     key={f.id}
+                    id={`${listId}-${idx}`}
+                    role="option"
+                    aria-selected={highlightIdx === idx}
+                    tabIndex={-1}
                     className={`${styles.suggestion} ${highlightIdx === idx ? styles.suggestionHighlight : ''}`}
                     onClick={() => selectFigure(f)}
                   >
@@ -429,7 +461,7 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
               </div>
             )}
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAddMode(null); setQuery(''); setSuggestions([]) }}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={cancelSearch}>
             {tr.cancel}
           </button>
         </div>
@@ -469,6 +501,7 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
                     type="button"
                     key={opt}
                     className={`${styles.optBtn} ${pendingAnswers[q.id] === opt ? styles.optSelected : ''}`}
+                    aria-pressed={pendingAnswers[q.id] === opt}
                     onClick={() => setPendingAnswers(a => ({ ...a, [q.id]: opt }))}
                   >{q.optionKeys ? tr[opt] : opt}</button>
                 ))}
@@ -483,6 +516,7 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
                 <button
                   type="button"
                   className={`${styles.optBtn} ${pendingRewind ? styles.optSelected : ''}`}
+                  aria-pressed={pendingRewind}
                   onClick={() => setPendingRewind(r => !r)}
                 >{tr.compoRewind}</button>
               </div>

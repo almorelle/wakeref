@@ -46,9 +46,13 @@ export default function FilterDropdown({ axisLabel, value, allValue = '', option
   const select = v => { onChange(v); setOpen(false); btnRef.current?.focus() }
 
   const onMenuKey = e => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    // On repart du déclencheur : Tab va alors à l'élément qui le suit.
+    if (e.key === 'Tab') { btnRef.current?.focus(); setOpen(false); return }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
     e.preventDefault()
     const items = [...menuRef.current.querySelectorAll('[role="option"]')]
+    if (e.key === 'Home') { items[0]?.focus(); return }
+    if (e.key === 'End') { items.at(-1)?.focus(); return }
     const i = items.indexOf(document.activeElement)
     const next = e.key === 'ArrowDown' ? i + 1 : i - 1
     items[(next + items.length) % items.length]?.focus()
@@ -62,6 +66,7 @@ export default function FilterDropdown({ axisLabel, value, allValue = '', option
         className={`${styles.trigger} ${active ? styles.active : ''}`}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={active && current ? `${axisLabel}, ${current.label}` : undefined}
         onClick={() => setOpen(o => !o)}
       >
         <span className={styles.triggerLabel}>{triggerLabel}</span>

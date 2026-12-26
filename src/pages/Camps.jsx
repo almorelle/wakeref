@@ -4,6 +4,8 @@ import { sortCompetitions } from '../lib/competitionDates'
 import { CAMP_LIST_COLS, CAMPS_PATH, CAMPS_PROPOSE_PATH, campPath } from '../lib/camps'
 import { useT } from '../i18n/useT'
 import SEO from '../components/SEO'
+import Spinner from '../components/Spinner'
+import LoadError from '../components/LoadError'
 import CampsHeader from '../components/CampsHeader'
 import CompetitionRibbon from '../components/CompetitionRibbon'
 // Même mise en page que l'agenda des compétitions : un seul fichier de styles.
@@ -20,6 +22,8 @@ export default function Camps() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => { setFailed(false); setLoading(true); setAttempt(n => n + 1) }
 
   useEffect(() => {
     let cancelled = false
@@ -40,7 +44,7 @@ export default function Camps() {
       setLoading(false)
     })()
     return () => { cancelled = true }
-  }, [])
+  }, [attempt])
 
   return (
     <div className={styles.page}>
@@ -53,8 +57,8 @@ export default function Camps() {
       />
       <CampsHeader subtitle={tr.camps.subtitle} />
 
-      {loading && <span className="spinner" />}
-      {failed && <p className={styles.empty}>{tr.camps.loadError}</p>}
+      {loading && <Spinner />}
+      {failed && <LoadError className={styles.empty} text={tr.camps.loadError} onRetry={retry} />}
       {!loading && !failed && rows.length === 0 && (
         <p className={styles.empty}>{tr.camps.none}</p>
       )}

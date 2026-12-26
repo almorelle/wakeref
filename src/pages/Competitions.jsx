@@ -4,6 +4,8 @@ import { sortCompetitions } from '../lib/competitionDates'
 import { PARK_COLS } from '../lib/parks'
 import { useT } from '../i18n/useT'
 import SEO from '../components/SEO'
+import Spinner from '../components/Spinner'
+import LoadError from '../components/LoadError'
 import CompetitionRibbon from '../components/CompetitionRibbon'
 import styles from './Competitions.module.css'
 
@@ -16,6 +18,8 @@ export default function Competitions() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => { setFailed(false); setLoading(true); setAttempt(n => n + 1) }
 
   useEffect(() => {
     let cancelled = false
@@ -41,7 +45,7 @@ export default function Competitions() {
       setLoading(false)
     })()
     return () => { cancelled = true }
-  }, [])
+  }, [attempt])
 
   return (
     <div className={styles.page}>
@@ -57,8 +61,8 @@ export default function Competitions() {
         <p className={styles.subtitle}>{tr.competitions.subtitle}</p>
       </header>
 
-      {loading && <span className="spinner" />}
-      {failed && <p className={styles.empty}>{tr.competitions.loadError}</p>}
+      {loading && <Spinner />}
+      {failed && <LoadError className={styles.empty} text={tr.competitions.loadError} onRetry={retry} />}
       {!loading && !failed && rows.length === 0 && (
         <p className={styles.empty}>{tr.competitions.none}</p>
       )}

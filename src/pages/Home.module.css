@@ -154,8 +154,8 @@
   transition: border-color var(--t-fast);
 }
 .searchWrap:focus-within { border-bottom-color: var(--c-accent); }
-.searchWrap i { color: #f2eedf; flex-shrink: 0; transition: color var(--t-fast); }
-.searchWrap:focus-within i { color: var(--c-accent); }
+.searchWrap > svg { color: #f2eedf; flex-shrink: 0; transition: color var(--t-fast); }
+.searchWrap:focus-within > svg { color: var(--c-accent); }
 .searchInput {
   flex: 1;
   min-width: 0;
@@ -692,9 +692,8 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   display: flex;
   align-items: center;
   gap: 1.25rem;
-  transition: padding-left var(--t-fast);
 }
-.wctBanner:hover { padding-left: 8px; }
+.wctBanner:hover .wctBody { transform: translateX(6px); }
 .wctLogo {
   width: 48px;
   height: 48px;
@@ -702,7 +701,7 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   flex-shrink: 0;
   transition: transform var(--t-mid);
 }
-.wctBody { flex: 1; min-width: 0; }
+.wctBody { flex: 1; min-width: 0; transition: transform var(--t-fast); }
 .wctTitle {
   font-family: var(--font-title);
   font-size: 22px;

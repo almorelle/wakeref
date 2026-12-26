@@ -7,11 +7,13 @@ export default function LangSwitcher() {
     <div className={styles.switcher}>
       <button
         className={`${styles.btn} ${lang === 'fr' ? styles.active : ''}`}
+        aria-pressed={lang === 'fr'}
         onClick={() => setLang('fr')}
       >FR</button>
       <span className={styles.sep} />
       <button
         className={`${styles.btn} ${lang === 'en' ? styles.active : ''}`}
+        aria-pressed={lang === 'en'}
         onClick={() => setLang('en')}
       >EN</button>
     </div>

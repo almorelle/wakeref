@@ -1,10 +1,11 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { Routes, Route, Outlet } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ScrollToTop from './components/ScrollToTop'
 import DocumentLang from './components/DocumentLang'
 import { useTrackPageView } from './hooks/useTrackPageView'
+import { useT } from './i18n/useT'
 import Home from './pages/Home'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 
@@ -166,10 +167,22 @@ function PublicLayout() {
   // groupe public est comptée sans que personne ait à y penser — il reste à
   // déclarer son motif dans `src/lib/pageViews.js` et dans `page_routes`.
   useTrackPageView()
+  const tr = useT()
+  const mainRef = useRef(null)
   return (
     <>
+      {/* Focus posé à la main : suivre l'ancre ajouterait une entrée d'historique. */}
+      <a
+        href="#contenu"
+        className="skip-link"
+        onClick={e => { e.preventDefault(); mainRef.current?.focus() }}
+      >
+        {tr.skipToContent}
+      </a>
       <Navbar />
-      <Outlet />
+      <main id="contenu" ref={mainRef} tabIndex={-1} className="app-main">
+        <Outlet />
+      </main>
       <Footer />
     </>
   )

@@ -7,6 +7,8 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
+  color-scheme: light;
+
   /* ── Papier (thème clair, l'édition de référence) ── */
   --c-bg:        #dcd2de;  /* papier */
   --c-surface:   #d4c8d7;  /* encart légèrement enfoncé dans le papier */
@@ -117,6 +119,8 @@
 
 /* ── Encre (thème sombre) : l'édition nuit, mêmes règles inversées ── */
 [data-theme="dark"] {
+  color-scheme: dark;
+
   --c-bg:        #1a1420;
   --c-surface:   #221b28;
   --c-surface2:  #2b2233;
@@ -152,7 +156,15 @@
   --tape-shadow: drop-shadow(0 3px 5px rgba(0, 0, 0, .55));
 }
 
-html { font-size: 16px; -webkit-font-smoothing: antialiased; }
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  /* Barre de navigation collante : un élément qui reçoit le focus ne doit pas
+     s'arrêter dessous. */
+  scroll-padding-top: calc(var(--nav-h) + .5rem);
+  -webkit-tap-highlight-color: transparent;
+}
+a, button, input, select, textarea, label { touch-action: manipulation; }
 
 body {
   background-color: var(--c-bg);
@@ -170,6 +182,29 @@ body {
   flex-direction: column;
   min-height: 100dvh;
 }
+
+/* Prolonge la colonne flex de #root : les pages gardent leur `flex: 1`. */
+.app-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.app-main:focus-visible { outline: none; }
+
+/* Lien d'évitement : hors écran tant qu'il n'a pas le focus. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 300;
+  padding: 10px 16px;
+  background: var(--c-text);
+  color: var(--c-bg);
+  font-size: 13px;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
 
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; border: none; background: none; }
@@ -292,7 +327,8 @@ input, textarea, select {
   width: 100%;
 }
 .input:focus { border-bottom-color: var(--c-accent); }
-.input:focus-visible { outline: none; }
+/* Le filet double d'épaisseur : la couleur seule ne se voyait pas assez. */
+.input:focus-visible { outline: none; box-shadow: 0 1px 0 var(--c-accent); }
 .input::placeholder { color: var(--c-faint); }
 select.input {
   appearance: none;

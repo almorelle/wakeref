@@ -150,7 +150,7 @@ function CompetitionDetail({ idSlug }) {
           <div className={styles.posterWrap}>
             {/* `eager` : l'affiche est en tête de page, c'est l'image que le
                 visiteur attend en premier — la différer ne ferait que la retarder. */}
-            <RemoteLogo path={comp.poster_path} imgClassName={styles.poster} eager />
+            <RemoteLogo path={comp.poster_path} alt={tr.posterAlt(comp.name)} imgClassName={styles.poster} eager />
           </div>
         )}
         <p className={styles.when}>

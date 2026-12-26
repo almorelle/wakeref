@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../i18n/useT'
 import styles from './Contact.module.css'
 import SEO from '../components/SEO'
@@ -10,6 +10,9 @@ export default function Contact() {
   const id = useId()
   const [form, setForm] = useState({ name: '', email: '', message: '' })
   const [status, setStatus] = useState('idle') // idle | sending | success | error
+  // Le formulaire disparaît avec le bouton : le focus suit la confirmation.
+  const successRef = useRef(null)
+  useEffect(() => { if (status === 'success') successRef.current?.focus() }, [status])
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
@@ -45,7 +48,7 @@ export default function Contact() {
         </div>
 
         {status === 'success' ? (
-          <div className={styles.success}>
+          <div className={styles.success} role="status" tabIndex={-1} ref={successRef}>
             <Icon name="check" size={34} className={styles.successIcon} />
             <p>{tr.contactSuccess}</p>
           </div>
@@ -55,6 +58,8 @@ export default function Contact() {
               <label htmlFor={`${id}-name`}>{tr.contactName}</label>
               <input
                 id={`${id}-name`}
+                name="name"
+                autoComplete="name"
                 className="input"
                 type="text"
                 maxLength={120}
@@ -67,11 +72,14 @@ export default function Contact() {
               <label htmlFor={`${id}-email`}>{tr.contactEmail} *</label>
               <input
                 id={`${id}-email`}
+                name="email"
+                autoComplete="email"
+                spellCheck={false}
                 className="input"
                 type="email"
                 required
                 maxLength={254}
-                placeholder="votre@email.com"
+                placeholder={tr.contactEmailPh}
                 value={form.email}
                 onChange={e => set('email', e.target.value)}
               />
@@ -80,6 +88,7 @@ export default function Contact() {
               <label htmlFor={`${id}-message`}>{tr.contactMessage} *</label>
               <textarea
                 id={`${id}-message`}
+                name="message"
                 className={`input ${styles.textarea}`}
                 rows={5}
                 required
@@ -90,7 +99,7 @@ export default function Contact() {
               />
             </div>
             {status === 'error' && (
-              <p className={styles.error}>{tr.contactError}</p>
+              <p className={styles.error} role="alert">{tr.contactError}</p>
             )}
             <button
               type="submit"

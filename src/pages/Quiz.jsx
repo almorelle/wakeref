@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { CategoryBadge } from '../components/Badges'
 import { useT } from '../i18n/useT'
+import { useLocalizedField } from '../contexts/language-context'
 import { creatorHandle, externalUrl } from '../lib/url'
 import styles from './Quiz.module.css'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
+import Spinner from '../components/Spinner'
 import MediaToggle from '../components/MediaToggle'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
@@ -111,6 +113,7 @@ export default function Quiz() {
   const [loading, setLoading] = useState(true)
   const [noVideos, setNoVideos] = useState(false)
   const tr = useT()
+  const localize = useLocalizedField()
   const TOTAL = 10
   const sobre = useReducedMotion()
   const [pauseChoisie, setPauseChoisie] = useState(null)
@@ -207,7 +210,7 @@ export default function Quiz() {
     return handle ? { handle, url: v.creator_url } : null
   }
 
-  if (loading) return <span className="spinner" />
+  if (loading) return <Spinner />
 
   if (noVideos) return (
     <div className="page-container">
@@ -215,7 +218,7 @@ export default function Quiz() {
         <div className={styles.emptyIcon}>
           <Icon name="video-off" aria-hidden="true" />
         </div>
-        <h2 className={styles.emptyTitle}>{tr.quizNoVideosTitle}</h2>
+        <h1 className={styles.emptyTitle}>{tr.quizNoVideosTitle}</h1>
         <p className={styles.emptyText}>{tr.quizNoVideos}</p>
       </div>
     </div>
@@ -226,6 +229,7 @@ export default function Quiz() {
     return (
       <div className="page-container">
         <div className={styles.scorePage}>
+          <h1 className="sr-only">{tr.quiz}</h1>
           <div className={styles.scoreCircle}>
             <div className={styles.scoreValue}>
               <span className={styles.scoreNum}>{score}</span>
@@ -249,11 +253,13 @@ export default function Quiz() {
     )
   }
 
-  if (!questions.length) return <span className="spinner" />
+  if (!questions.length) return <Spinner />
 
   const q = questions[idx]
   const videoUrl = getVideoUrl(q.correct)
   const creator = getCreator(q.correct)
+  const desc = localize(q.correct, 'description') || ''
+  const extrait = desc.length > 80 ? `${desc.slice(0, 80).trimEnd()}…` : desc
 
   return (
     <div className="page-container">
@@ -265,7 +271,7 @@ export default function Quiz() {
         path="/quiz"
       />
       <div className={styles.quiz}>
-        <p className={styles.kicker}>{tr.quiz}</p>
+        <h1 className={styles.kicker}>{tr.quiz}</h1>
         <div className={styles.progress}>
           {Array.from({ length: questions.length }, (_, i) => (
             <div key={i} className={`${styles.progBar} ${i < idx ? styles.done : i === idx ? styles.current : ''}`} />
@@ -330,11 +336,14 @@ export default function Quiz() {
           })}
         </div>
 
+        <p className="sr-only" role="status">
+          {answered ? (answered === 'correct' ? tr.quizCorrect : tr.quizWrong)(q.correct.name) : ''}
+        </p>
         {answered && (
           <div className={`${styles.feedback} ${answered === 'correct' ? styles.feedbackOk : styles.feedbackKo}`}>
             {answered === 'correct'
               ? <><Icon name="check" /> {tr.quizCorrect(q.correct.name)}</>
-              : <><Icon name="x" /> {tr.quizWrong(q.correct.name)} — {q.correct.description?.substring(0, 80)}…</>
+              : <><Icon name="x" /> {tr.quizWrong(q.correct.name)}{extrait && ` — ${extrait}`}</>
             }
           </div>
         )}

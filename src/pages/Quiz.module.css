@@ -46,6 +46,7 @@
   color: var(--c-accent-ink);
 }
 .counter {
+  font-variant-numeric: tabular-nums;
   font-family: var(--font-body);
   font-size: 10.5px;
   font-weight: 700;
@@ -277,6 +278,7 @@
   gap: 5px;
 }
 .scoreNum {
+  font-variant-numeric: tabular-nums;
   font-family: var(--font-title);
   font-size: 62px;
   font-weight: 400;

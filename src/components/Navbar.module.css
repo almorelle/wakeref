@@ -143,6 +143,7 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overscroll-behavior: contain;
   /* Fermé, le panneau sort de l'écran par la gauche. Il n'est PAS masqué par
      `visibility: hidden` : un élément invisible n'est pas focusable, et le
      champ de recherche doit pouvoir prendre le focus dès le clic sur la loupe
@@ -190,8 +191,8 @@
   transition: border-color var(--t-fast);
 }
 .menuSearch:focus-within { border-bottom-color: var(--c-accent); }
-.menuSearch i { color: var(--c-text); flex-shrink: 0; transition: color var(--t-fast); }
-.menuSearch:focus-within i { color: var(--c-accent); }
+.menuSearch > svg { color: var(--c-text); flex-shrink: 0; transition: color var(--t-fast); }
+.menuSearch:focus-within > svg { color: var(--c-accent); }
 .menuSearchInput {
   flex: 1;
   min-width: 0;
