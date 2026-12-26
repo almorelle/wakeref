@@ -12,8 +12,9 @@ import styles from './EventHeader.module.css'
  * Rend DEUX blocs frères (texte, affiche) et non un seul : la page les pose dans
  * sa grille `.layout`, où l'affiche longe aussi les liens sur grand écran.
  *
- * Le scotch porte le délai ou le direct. Sans affiche, il se pose au-dessus de la
- * date ; passé ou annulé, il tient l'affiche sans rien annoncer.
+ * Le scotch porte le délai, le direct ou « terminé ». Sans affiche, il se pose au-dessus de la
+ * date. Rien à annoncer (annulé, année seule) : pas de scotch, un ruban vide se
+ * lisait comme un oubli (choix du propriétaire, 2026-12-26).
  *
  * `copy` : le vocabulaire de l'appelant (`tr.competitions` ou `tr.camps`).
  * `children` : ce que seule une compétition a sous le park (affiliation, circuit).
@@ -31,6 +32,8 @@ export default function EventHeader({ event, copy, children }) {
   } else if (state === 'upcoming' && !isYear && !event.cancelled) {
     const { unit, n } = countdown(event)
     tape = copy.countdown[unit].replace('{n}', n)
+  } else if (state === 'past' && !event.cancelled) {
+    tape = copy.ended
   }
 
   const when = isYear ? formatCompetitionDate(event, lang) : bigDate(event, lang)
@@ -58,7 +61,7 @@ export default function EventHeader({ event, copy, children }) {
 
       {event.poster_path && (
         <div className={styles.poster}>
-          <span className={`${styles.tape} ${tape ? '' : styles.tapeBlank}`}><span>{tape}</span></span>
+          {tape && <span className={`${styles.tape} ${state === 'past' ? styles.tapeHigh : ''}`}><span>{tape}</span></span>}
           {/* `eager` : l'affiche est en tête de page, la différer la retarderait.
               Fichier disparu du bucket : la date en tient lieu, comme dans le fil. */}
           <RemoteLogo
