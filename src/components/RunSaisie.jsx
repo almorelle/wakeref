@@ -234,8 +234,14 @@ export default function RunSaisie({ gridKey, value, onChange, toast }) {
   }
 
   const runSearch = async (q, seq) => {
-    const data = await searchFigures(q)
+    const data = await searchFigures(q).catch(() => null)
     if (seq !== searchSeq.current) return
+    if (!data) {
+      setSuggestions([])
+      setSearching(false)
+      toast(tr.loadError, 'error')
+      return
+    }
     let results = data.map(parseFigure)
     // Restreint à la discipline de la grille active, en plus du filtre de contexte.
     if (addMode) {

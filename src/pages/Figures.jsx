@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { searchFigures } from '../lib/searchFigures'
 import FigureCard from '../components/FigureCard'
 import Spinner from '../components/Spinner'
+import LoadError from '../components/LoadError'
 import FilterDropdown from '../components/FilterDropdown'
 import { useT } from '../i18n/useT'
 import { CATEGORIES } from '../data/categories'
@@ -15,11 +16,15 @@ export default function Figures() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [figures, setFigures] = useState([])
   const [loadedKey, setLoadedKey] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   // La recherche est amorçable par l'URL (?q=…) : c'est ce que soumet le champ
   // du menu plein écran, et ça rend une recherche partageable.
   const [query, setQuery] = useState(() => searchParams.get('q') || '')
   const [searchResults, setSearchResults] = useState(null)
   const [searching, setSearching] = useState(false)
+  const [searchFailed, setSearchFailed] = useState(false)
+  const [searchAttempt, setSearchAttempt] = useState(0)
   const urlQuery      = searchParams.get('q')     || ''
   const activeFilter  = searchParams.get('cat')   || 'tous'
   const activeContext = searchParams.get('ctx')   || ''
@@ -38,6 +43,8 @@ export default function Figures() {
   }
 
   useEffect(() => {
+    // Une réponse lente ne doit pas écraser celle d'un filtre choisi depuis.
+    let perimee = false
     // Liste : vue légère dédiée aux cartes — aucune des sous-requêtes lourdes
     // de figures_full (videos, prerequisites, switch_versions…) n'est calculée.
     let q = supabase
@@ -48,19 +55,23 @@ export default function Figures() {
     // Appartenance multi-discipline : une figure praticable en seated (sports
     // contient 'seated') apparaît sous le filtre Seated, même si sport ≠ seated.
     if (activeSport)  q = q.contains('sports', [activeSport])
-    q.then(({ data }) => {
+    q.then(({ data, error }) => {
+      if (perimee) return
       // Tri naturel : les chiffres sont comparés numériquement (180 < 360 < 1080),
       // les noms textuels restent alphabétiques.
       const sorted = (data || []).sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { numeric: true })
       )
       setFigures(sorted)
+      setFailed(!!error)
       setLoadedKey(`${activeFilter}|${activeContext}|${activeSport}`)
     })
-  }, [activeFilter, activeContext, activeSport])
+    return () => { perimee = true }
+  }, [activeFilter, activeContext, activeSport, attempt])
 
   // Loading while the fetched list doesn't match the current filters yet.
   const loading = loadedKey !== filterKey
+  const retry = () => { setLoadedKey(null); setAttempt(n => n + 1) }
 
   const buildParams = () => {
     const base = {}
@@ -97,16 +108,17 @@ export default function Figures() {
         if (q) p.q = q
         setSearchParams(p, { replace: true })
       }
-      if (!q) { setSearchResults(null); setSearching(false); return }
+      if (!q) { setSearchResults(null); setSearching(false); setSearchFailed(false); return }
       setSearching(true)
-      const data = await searchFigures(q)
+      const data = await searchFigures(q).catch(() => null)
       if (perimee) return
       setSearchResults(data)
+      setSearchFailed(!data)
       setSearching(false)
     }, q ? 250 : 0)
     return () => { perimee = true; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query])
+  }, [query, searchAttempt])
 
   const setSport = (sport) => {
     const p = buildParams()
@@ -116,7 +128,7 @@ export default function Figures() {
   }
 
   const enRecherche = query.trim().length > 0
-  const liste = enRecherche ? (searching ? null : searchResults) : (loading ? null : figures)
+  const liste = enRecherche ? (searching ? null : searchResults) : (loading || failed ? null : figures)
   const annonce = !liste ? ''
     : liste.length ? tr.figureCount(liste.length)
       : enRecherche ? tr.noResults(query) : tr.noFiguresInCat
@@ -200,6 +212,9 @@ export default function Figures() {
         {query.trim() ? (
           <>
             {searching && <Spinner />}
+            {!searching && searchFailed && (
+              <LoadError className={styles.empty} text={tr.loadError} onRetry={() => setSearchAttempt(n => n + 1)} />
+            )}
             {!searching && searchResults?.length === 0 && (
               <p className={styles.empty}>{tr.noResults(query)}</p>
             )}
@@ -213,7 +228,10 @@ export default function Figures() {
         ) : (
           <>
             {loading && <Spinner />}
-            {!loading && figures.length === 0 && (
+            {!loading && failed && (
+              <LoadError className={styles.empty} text={tr.loadError} onRetry={retry} />
+            )}
+            {!loading && !failed && figures.length === 0 && (
               <p className={styles.empty}>{tr.noFiguresInCat}</p>
             )}
             {!loading && figures.length > 0 && (

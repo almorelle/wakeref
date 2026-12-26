@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import LangSwitcher from './LangSwitcher'
 import FigureCard from './FigureCard'
+import LoadError from './LoadError'
 import Spinner from './Spinner'
 import { searchFigures } from '../lib/searchFigures'
 import { useT } from '../i18n/useT'
@@ -27,6 +28,8 @@ export default function Navbar() {
   const [menuQuery, setMenuQuery] = useState('')
   const [results, setResults] = useState(null)
   const [searching, setSearching] = useState(false)
+  const [searchFailed, setSearchFailed] = useState(false)
+  const [searchAttempt, setSearchAttempt] = useState(0)
   const searchRef = useRef(null)
   const closeRef = useRef(null)
   const burgerRef = useRef(null)
@@ -92,15 +95,16 @@ export default function Navbar() {
     // Une réponse lente ne doit pas écraser celle d'une frappe plus récente.
     let perimee = false
     const timer = setTimeout(async () => {
-      if (!q) { setResults(null); setSearching(false); return }
+      if (!q) { setResults(null); setSearching(false); setSearchFailed(false); return }
       setSearching(true)
-      const data = await searchFigures(q)
+      const data = await searchFigures(q).catch(() => null)
       if (perimee) return
       setResults(data)
+      setSearchFailed(!data)
       setSearching(false)
     }, q ? 250 : 0)
     return () => { perimee = true; clearTimeout(timer) }
-  }, [menuQuery])
+  }, [menuQuery, searchAttempt])
 
   // À la fermeture, le focus revient sur le bouton qui a ouvert le menu.
   const closeMenu = () => {
@@ -256,6 +260,9 @@ export default function Navbar() {
             onClick={e => { if (e.target.closest('a')) setOpen(false) }}
           >
             {searching && <Spinner />}
+            {!searching && searchFailed && (
+              <LoadError className={styles.menuEmpty} text={tr.loadError} onRetry={() => setSearchAttempt(n => n + 1)} />
+            )}
             {!searching && results?.length === 0 && (
               <p className={styles.menuEmpty}>{tr.noResults(menuQuery.trim())}</p>
             )}

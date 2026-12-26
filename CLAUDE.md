@@ -11,7 +11,7 @@ npm run preview  # Preview the production build
 npm run lint     # ESLint 9 flat config (eslint.config.js) over src/, scripts/, *.config.js
 ```
 
-No test runner is configured — `npm run lint` is the only automated check.
+No test runner is configured — `npm run lint` is the only automated check. `.github/workflows/lint.yml` runs it on every push and pull request, and **a warning fails it too**: keep the count at zero.
 
 **A new external host (image, API, script) must be added to the CSP in `vercel.json`** (Report-Only since 2026-12-26). `node scripts/test-csp.mjs` checks the two hard-coded values that drift: the `onnxruntime-web` version and the Supabase host. Details in `docs/deployment-guide.md`.
 

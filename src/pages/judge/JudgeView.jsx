@@ -15,26 +15,18 @@ import styles from './JudgeView.module.css'
 export default function JudgeView() {
   const { code } = useParams()
   const navigate = useNavigate()
-  const [row, setRow] = useState(null)
-  const [loading, setLoading] = useState(!!code)
-  const [notFound, setNotFound] = useState(false)
+  const [loaded, setLoaded] = useState({ code: null, row: null })
+  // Tant que la réponse n'est pas celle du code affiché, on charge.
+  const row = loaded.code === code ? loaded.row : null
+  const notFound = loaded.code === code && !row
   const [input, setInput] = useState('')
 
   useEffect(() => {
-    if (!code) { setLoading(false); return }
+    if (!code) return
     let cancelled = false
-    setLoading(true); setNotFound(false); setRow(null)
-    ;(async () => {
-      try {
-        const data = await getParcoursByCode(code)
-        if (cancelled) return
-        if (!data) setNotFound(true); else setRow(data)
-      } catch {
-        if (!cancelled) setNotFound(true)
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
+    getParcoursByCode(code)
+      .catch(() => null)
+      .then(data => { if (!cancelled) setLoaded({ code, row: data || null }) })
     return () => { cancelled = true }
   }, [code])
 
@@ -53,7 +45,7 @@ export default function JudgeView() {
     )
   }
 
-  if (loading || !row) {
+  if (!row) {
     return (
       <div className={styles.center}>
         {notFound ? (

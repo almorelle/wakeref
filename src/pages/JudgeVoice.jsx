@@ -218,7 +218,7 @@ export default function JudgeVoice() {
               .then((dbId) => { sampleIdByJib.current[item.id] = dbId; setSampleCount(c => c + 1); setJibCount(c => c + 1) })
               .catch(() => {})
           }
-        } catch (e) {
+        } catch {
           setJibEntries(prev => prev.map(x => x.id === item.id ? { ...x, status: 'error', raw: '(échec transcription)' } : x))
         }
       }
@@ -291,7 +291,7 @@ export default function JudgeVoice() {
     mrRef.current = mr
     mr.start()
     setListening(true)
-  }, [model, bias])
+  }, [model, bias, processJibQueue])
   const stopLocal = useCallback(() => {
     if (mrRef.current?.state === 'recording') mrRef.current.stop()
   }, [])
@@ -732,7 +732,7 @@ export default function JudgeVoice() {
       {freeJib ? (
         jibEntries.length === 0 ? (
           <div className={styles.transcript}>
-            <p className={styles.placeholder}>Dicte une passe jib entière (maintiens <kbd>Espace</kbd>). Le texte normalisé éditable s'affiche ici ; le brut reste visible pour le tuning.</p>
+            <p className={styles.placeholder}>Dicte une passe jib entière (maintiens <kbd>Espace</kbd>). Le texte normalisé éditable s&apos;affiche ici ; le brut reste visible pour le tuning.</p>
           </div>
         ) : (
           <ol className={styles.segments}>

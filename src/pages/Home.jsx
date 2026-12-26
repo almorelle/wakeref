@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { searchFigures } from '../lib/searchFigures'
 import FigureCard from '../components/FigureCard'
 import Spinner from '../components/Spinner'
+import LoadError from '../components/LoadError'
 import { useT } from '../i18n/useT'
 import { useLanguage } from '../contexts/language-context'
 import { externalUrl } from '../lib/url'
@@ -129,6 +130,8 @@ export default function Home() {
   const [query, setQuery] = useState('')
   const [searchResults, setSearchResults] = useState(null)
   const [searching, setSearching] = useState(false)
+  const [searchFailed, setSearchFailed] = useState(false)
+  const [searchAttempt, setSearchAttempt] = useState(0)
   const [mostViewed, setMostViewed] = useState([])
   const [videos, setVideos] = useState([])
   const [stats, setStats] = useState(null)
@@ -386,15 +389,16 @@ export default function Home() {
     // Une réponse lente ne doit pas écraser celle d'une frappe plus récente.
     let perimee = false
     const timer = setTimeout(async () => {
-      if (!q) { setSearchResults(null); setSearching(false); return }
+      if (!q) { setSearchResults(null); setSearching(false); setSearchFailed(false); return }
       setSearching(true)
-      const data = await searchFigures(q)
+      const data = await searchFigures(q).catch(() => null)
       if (perimee) return
       setSearchResults(data)
+      setSearchFailed(!data)
       setSearching(false)
     }, q ? 250 : 0)
     return () => { perimee = true; clearTimeout(timer) }
-  }, [query])
+  }, [query, searchAttempt])
 
 
   const modules = [
@@ -536,6 +540,9 @@ export default function Home() {
         {hasQuery && (
           <div className={styles.results}>
             {searching && <Spinner />}
+            {!searching && searchFailed && (
+              <LoadError className={styles.empty} text={tr.loadError} onRetry={() => setSearchAttempt(n => n + 1)} />
+            )}
             {!searching && searchResults?.length === 0 && (
               <p className={styles.empty}>{tr.noResults(query)}</p>
             )}

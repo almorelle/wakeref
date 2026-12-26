@@ -9,7 +9,9 @@ import { useLocalizedField } from '../contexts/language-context'
 import SEO from '../components/SEO'
 import VideoCard from '../components/VideoCards'
 import Spinner from '../components/Spinner'
+import LoadError from '../components/LoadError'
 import { useInView } from '../hooks/useInView'
+import { readStorage, writeStorage } from '../lib/storage'
 import { reducedMotion } from '../hooks/useReducedMotion'
 import styles from './FigureDetail.module.css'
 // Le lecteur de fichier hébergé partage son cadre et son bouton avec les cartes
@@ -85,6 +87,9 @@ export default function FigureDetail() {
 
   const [figure, setFigure] = useState(null)
   const [loadedSlug, setLoadedSlug] = useState(null)
+  // Distingué de « introuvable » : une panne ne dit rien de l'existence du trick.
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [takedownVideo, setTakedownVideo] = useState(null)
   const [takedownForm, setTakedownForm] = useState({ name: '', email: '', message: '' })
   const [takedownSent, setTakedownSent] = useState(false)
@@ -94,7 +99,7 @@ export default function FigureDetail() {
   const [takedownSending, setTakedownSending] = useState(false)
   const [copied, setCopied] = useState(false)
   // Discipline d'onglet tips préférée, mémorisée comme la langue (wakeref_lang).
-  const [tipFacet, setTipFacet] = useState(() => localStorage.getItem('wakeref_facet') || '')
+  const [tipFacet, setTipFacet] = useState(() => readStorage('wakeref_facet') || '')
 
   // Arbre de progression : refs + fondu de bord pour gérer le débordement.
   const treeRef = useRef(null)
@@ -111,13 +116,15 @@ export default function FigureDetail() {
   useEffect(() => {
     let active = true
     ;(async () => {
-      const { data } = await supabase.from('figures_full').select('*').eq('slug', slug).single()
+      const { data, error } = await supabase.from('figures_full').select('*').eq('slug', slug).single()
       if (!active) return
       setFigure(data)
+      // PGRST116 = aucune ligne : seul cas qui est vraiment un « introuvable ».
+      setFailed(!!error && error.code !== 'PGRST116')
       setLoadedSlug(slug)
     })()
     return () => { active = false }
-  }, [slug])
+  }, [slug, attempt])
 
   // Compteur de vues : une vue par figure / jour / navigateur.
   useTrackFigureView(figure?.id ?? null)
@@ -205,6 +212,17 @@ export default function FigureDetail() {
   }
 
   if (loading) return <Spinner />
+  if (failed) return (
+    <div className={styles.page}>
+      <div className="page-container">
+        <LoadError
+          className={styles.notFound}
+          text={tr.loadError}
+          onRetry={() => { setLoadedSlug(null); setAttempt(n => n + 1) }}
+        />
+      </div>
+    </div>
+  )
   if (!figure) return (
     <div className={styles.page}>
       <div className={styles.header}>
@@ -434,7 +452,7 @@ export default function FigureDetail() {
                     type="button"
                     aria-pressed={t.sport === activeTipSport}
                     className={`${styles.tipTab} ${t.sport === activeTipSport ? styles.tipTabActive : ''}`}
-                    onClick={() => { setTipFacet(t.sport); localStorage.setItem('wakeref_facet', t.sport) }}
+                    onClick={() => { setTipFacet(t.sport); writeStorage('wakeref_facet', t.sport) }}
                   >{tr.sportNames?.[t.sport] || t.sport}</button>
                 ))}
               </div>

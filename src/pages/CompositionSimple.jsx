@@ -4,9 +4,13 @@ import { useToast } from '../hooks/useToast'
 import ToastContainer from '../components/Toast'
 import SEO from '../components/SEO'
 import { GRIDS, GRID_OPTIONS } from '../lib/compoGrids'
+import { writeStorage } from '../lib/storage'
 import styles from './CompositionSimple.module.css'
 
 const STORAGE_KEY = 'wakeref_composition_simple'
+
+// Référence stable, sans quoi le calcul de la note repartirait à chaque rendu.
+const NO_CHECKS = {}
 
 const loadStored = () => {
   try {
@@ -35,11 +39,11 @@ export default function CompositionSimple() {
   const [checked, setChecked] = useState(stored?.checked || {})
 
   const grid = GRIDS[gridKey] || GRIDS.wakeboard
-  const gridChecked = checked[gridKey] || {}
+  const gridChecked = checked[gridKey] || NO_CHECKS
 
   // Persiste à chaque changement pour qu'un refresh ne perde pas la saisie.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ gridKey, checked }))
+    writeStorage(STORAGE_KEY, JSON.stringify({ gridKey, checked }))
   }, [gridKey, checked])
 
   // Note binaire normalisée /20 (même calcul que computeScore, sans les tests).

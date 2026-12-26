@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import SEO from '../components/SEO'
 import Icon from '../components/Icon'
 import { useTheme } from '../contexts/theme-context'
+import { writeStorage } from '../lib/storage'
 import styles from './France2026.module.css'
 
 const STORAGE_KEY = 'wakeref_france2026'
@@ -58,6 +59,9 @@ const GRIDS = Object.fromEntries(
 
 const GRID_OPTIONS = Object.keys(GRIDS)
 
+// Référence stable, sans quoi le calcul de la note repartirait à chaque rendu.
+const NO_CHECKS = {}
+
 const loadStored = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -82,11 +86,11 @@ export default function France2026() {
   const [checked, setChecked] = useState(stored?.checked || {})
 
   const grid = GRIDS[gridKey] || GRIDS.wakeboard
-  const gridChecked = checked[gridKey] || {}
+  const gridChecked = checked[gridKey] || NO_CHECKS
 
   // Persiste à chaque changement pour qu'un refresh ne perde pas la saisie.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ gridKey, checked }))
+    writeStorage(STORAGE_KEY, JSON.stringify({ gridKey, checked }))
   }, [gridKey, checked])
 
   // Note binaire normalisée /20 + compteur de cases cochées.

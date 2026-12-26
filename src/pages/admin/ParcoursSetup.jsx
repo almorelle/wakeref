@@ -95,14 +95,16 @@ export default function ParcoursSetup() {
   const [name, setName] = useState('')
   const [savedCode, setSavedCode] = useState(id || null) // short-code une fois persisté
   const [saving, setSaving] = useState(false)
-  const [loading, setLoading] = useState(!!id) // édition : on charge d'abord
-  const [notFound, setNotFound] = useState(false)
+  // Édition : on charge d'abord. Déduit du dernier id traité, donc juste aussi
+  // quand la création enchaîne sur l'édition sans remonter le composant.
+  const [loaded, setLoaded] = useState({ id: null, notFound: false })
+  const loading = !!id && loaded.id !== id
+  const notFound = !!id && loaded.notFound
 
   // Édition : charger le parcours par son id puis hydrater le reducer.
   useEffect(() => {
     if (!id) return
     let cancelled = false
-    setLoading(true); setNotFound(false)
     ;(async () => {
       try {
         const row = await loadParcours(id)
@@ -110,10 +112,9 @@ export default function ParcoursSetup() {
         setName(row.name || '')
         setSavedCode(row.id)
         dispatch({ type: 'loadSnapshot', snap: row.data })
+        setLoaded({ id, notFound: false })
       } catch {
-        if (!cancelled) setNotFound(true)
-      } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoaded({ id, notFound: true })
       }
     })()
     return () => { cancelled = true }
@@ -162,7 +163,7 @@ export default function ParcoursSetup() {
   // numéro d'affichage de chaque zone (les poulies ne comptent pas)
   const zoneNo = {}; { let n = 0; parcours.forEach((s) => { if (s.type !== 'pulley') { n += 1; zoneNo[s.id] = n } }) }
   const sum = setupSummary(parcours, poulieStart)
-  let pseen = 0
+  const firstPulley = parcours.find((s) => s.type === 'pulley')
 
   if (loading) return <div className={styles.page}><span className="spinner" style={{ marginTop: '3rem' }} /></div>
   if (notFound) {
@@ -232,7 +233,7 @@ export default function ParcoursSetup() {
 
               if (sec.type === 'pulley') {
                 const motor = sec.p >= nbPoulies
-                const isFirst = pseen === 0; pseen += 1
+                const isFirst = sec === firstPulley
                 return (
                   <div key={`row-${sec.id}`}>
                     {insBar}
@@ -293,7 +294,7 @@ export default function ParcoursSetup() {
                   <div className={styles.zextra}>
                     {sec.type === 'air' && (
                       <label className={styles.zx} title="sur combien de poulies consécutives le blocage s'étend">
-                        🎤 s'étend sur
+                        🎤 s&apos;étend sur
                         <select value={sec.span || 1} onChange={(e) => dispatch({ type: 'setSpan', secId: sec.id, span: +e.target.value })}>
                           {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{`${n + 1} poulies`}</option>)}
                         </select>
@@ -317,7 +318,7 @@ export default function ParcoursSetup() {
           </div>
 
           <p className={styles.help}>
-            Remplis l'intérieur et/ou l'extérieur d'une section. Deux côtés remplis = le rider en choisit un.
+            Remplis l&apos;intérieur et/ou l&apos;extérieur d&apos;une section. Deux côtés remplis = le rider en choisit un.
             Un seul = côté attendu (mais à la saisie tu peux toujours dévier). <b>Blocage</b> = seau ouvert, chaque trick noté intérieur ou extérieur.
           </p>
 

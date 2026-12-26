@@ -47,12 +47,16 @@ const COLS = 'id,slug,name,sport,sports,difficulty,contexts,category_name,catego
 // Search figures with abbreviation expansion.
 // Expands the query into terms (e.g. "tb3" → ["ts","bs","3"]),
 // runs one RPC call per term in parallel, then intersects results.
+// Lève en cas d'échec : une panne ne doit pas se lire « aucune figure trouvée ».
 export async function searchFigures(query) {
   const terms = expandQuery(query)
   if (terms.length === 0) return []
 
   const searches = await Promise.all(
-    terms.map(term => supabase.rpc('search_figures', { query: term }).select(COLS).then(r => r.data || []))
+    terms.map(term => supabase.rpc('search_figures', { query: term }).select(COLS).then(({ data, error }) => {
+      if (error) throw error
+      return data || []
+    }))
   )
 
   if (searches.length === 1) return rankByRelevance(searches[0], query)

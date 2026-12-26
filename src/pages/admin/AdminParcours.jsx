@@ -13,11 +13,11 @@ export default function AdminParcours() {
   const { toast } = useOutletContext()
   const navigate = useNavigate()
 
-  const load = async () => {
-    try { setRows(await listParcours()) } catch { toast('Chargement impossible.', 'error') }
-    setLoading(false)
-  }
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    listParcours()
+      .then(setRows, () => toast('Chargement impossible.', 'error'))
+      .finally(() => setLoading(false))
+  }, [toast])
 
   const remove = async (row) => {
     if (!window.confirm(`Supprimer le parcours « ${row.name} » ?`)) return

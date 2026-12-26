@@ -4,6 +4,7 @@ import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ScrollToTop from './components/ScrollToTop'
 import DocumentLang from './components/DocumentLang'
+import ErrorBoundary from './components/ErrorBoundary'
 import { useTrackPageView } from './hooks/useTrackPageView'
 import { useT } from './i18n/useT'
 import Home from './pages/Home'
@@ -70,6 +71,7 @@ export default function App() {
     <>
       <ScrollToTop />
       <DocumentLang />
+      <ErrorBoundary>
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           {/* Pages publiques */}
@@ -150,6 +152,7 @@ export default function App() {
           <Route path='*' element={<NotFound />} />
         </Routes>
       </Suspense>
+      </ErrorBoundary>
       <SpeedInsights />
     </>
   )
@@ -181,7 +184,10 @@ function PublicLayout() {
       </a>
       <Navbar />
       <main id="contenu" ref={mainRef} tabIndex={-1} className="app-main">
-        <Outlet />
+        {/* Ici en plus de la racine : la navigation reste utilisable. */}
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <Footer />
     </>

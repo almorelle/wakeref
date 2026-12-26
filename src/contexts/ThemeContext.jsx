@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { ThemeContext } from './theme-context'
+import { readStorage, writeStorage } from '../lib/storage'
 
 const STORAGE_KEY = 'wakeref_theme'
 
 function detectTheme() {
-  const stored = localStorage.getItem(STORAGE_KEY)
+  const stored = readStorage(STORAGE_KEY)
   if (stored === 'light' || stored === 'dark') return stored
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
@@ -24,7 +25,7 @@ export function ThemeProvider({ children }) {
 
   const setTheme = (t) => {
     setThemeState(t)
-    localStorage.setItem(STORAGE_KEY, t)
+    writeStorage(STORAGE_KEY, t)
     applyTheme(t)
   }
 

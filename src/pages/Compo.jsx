@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
@@ -9,6 +9,7 @@ import Icon from '../components/Icon'
 import SEO from '../components/SEO'
 import RunSaisie from '../components/RunSaisie'
 import { GRIDS, GRID_OPTIONS, SCORING_SLUGS, computeScore, serializeEntry } from '../lib/compoGrids'
+import { writeStorage } from '../lib/storage'
 import styles from './Compo.module.css'
 
 const STORAGE_KEY = 'wakeref_compo'
@@ -97,45 +98,50 @@ function Compo({ id }) {
   // le devient qu'une fois modifié.
   const persist = !id || (!hasDraft && snapshot !== sharedSig)
   useEffect(() => {
-    if (persist) localStorage.setItem(STORAGE_KEY, snapshot)
+    if (persist) writeStorage(STORAGE_KEY, snapshot)
   }, [snapshot, persist])
 
   // The share link is stale as soon as the content drifts from what was saved,
   // so it's derived (not reset via an effect).
   const linkValid = savedId !== null && savedSig === snapshot
 
+  // Hors des dépendances du chargement ci-dessous : avec `tr` dedans, changer de
+  // langue rechargeait le run partagé et écrasait les modifications en cours.
+  const onSharedRun = useEffectEvent(({ data, error }) => {
+    if (error || !data) { toast(tr.compoLoadError, 'error'); return }
+    const d = data.data || {}
+    const shared = {
+      entries: d.entries || [],
+      jibPasses: d.jibPasses || [],
+      otherEntries: d.otherEntries || [],
+    }
+    const sharedName = data.name || ''
+    const sharedGrid = d.gridKey || 'wakeboard'
+    setName(sharedName)
+    setRun(shared)
+    setGridKey(sharedGrid)
+    setSharedSig(signature(sharedName, shared, sharedGrid))
+    if (hasDraft) {
+      toast(tr.compoDraftKept, 'info', {
+        actionLabel: tr.compoDraftResume,
+        onAction: () => navigate('/composition'),
+        duration: 8000,
+      })
+    }
+  })
+
   // Load a saved run when the URL carries an id (/composition/:id)
   useEffect(() => {
     if (!id) return
     let cancelled = false
     ;(async () => {
-      const { data, error } = await supabase
+      const res = await supabase
         .rpc('get_composition', { cid: id })
         .single()
-      if (cancelled) return
-      if (error || !data) { toast(tr.compoLoadError, 'error'); return }
-      const d = data.data || {}
-      const shared = {
-        entries: d.entries || [],
-        jibPasses: d.jibPasses || [],
-        otherEntries: d.otherEntries || [],
-      }
-      const sharedName = data.name || ''
-      const sharedGrid = d.gridKey || 'wakeboard'
-      setName(sharedName)
-      setRun(shared)
-      setGridKey(sharedGrid)
-      setSharedSig(signature(sharedName, shared, sharedGrid))
-      if (hasDraft) {
-        toast(tr.compoDraftKept, 'info', {
-          actionLabel: tr.compoDraftResume,
-          onAction: () => navigate('/composition'),
-          duration: 8000,
-        })
-      }
+      if (!cancelled) onSharedRun(res)
     })()
     return () => { cancelled = true }
-  }, [id, hasDraft, navigate, toast, tr])
+  }, [id])
 
   // Garde-fou dev : alerte si un slug référencé par la grille a dérivé en base
   // (renommage admin) — l'item de score deviendrait sinon muet sans erreur.

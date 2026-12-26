@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { zonesOnly } from '../../lib/judge/model'
-import { order2, orderFor } from '../../lib/judge/heatStore'
+import { orderFor } from '../../lib/judge/heatStore'
 import { micSupported } from '../../lib/judge/voice'
 import { loadWhisper, isWhisperLoaded } from '../../lib/whisperStt'
 import {
-  scoreVal, bestScore, allScored, runNotes, riderNotes,
+  bestScore, allScored, runNotes, riderNotes,
   jibSummary, anyRun2Touched,
 } from '../../lib/judge/runModel'
 import styles from './HeatTab.module.css'
