@@ -87,6 +87,8 @@ export default function Figures() {
 
   useEffect(() => {
     const q = query.trim()
+    // Une réponse lente ne doit pas écraser celle d'une frappe plus récente.
+    let perimee = false
     const timer = setTimeout(async () => {
       // La saisie se reporte dans l'URL (sans empiler d'historique) : une
       // recherche reste partageable et le champ ne diverge jamais de `?q=`.
@@ -95,13 +97,14 @@ export default function Figures() {
         if (q) p.q = q
         setSearchParams(p, { replace: true })
       }
-      if (!q) { setSearchResults(null); return }
+      if (!q) { setSearchResults(null); setSearching(false); return }
       setSearching(true)
       const data = await searchFigures(q)
+      if (perimee) return
       setSearchResults(data)
       setSearching(false)
     }, q ? 250 : 0)
-    return () => clearTimeout(timer)
+    return () => { perimee = true; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query])
 

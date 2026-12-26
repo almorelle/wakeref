@@ -383,14 +383,17 @@ export default function Home() {
 
   useEffect(() => {
     const q = query.trim()
+    // Une réponse lente ne doit pas écraser celle d'une frappe plus récente.
+    let perimee = false
     const timer = setTimeout(async () => {
-      if (!q) { setSearchResults(null); return }
+      if (!q) { setSearchResults(null); setSearching(false); return }
       setSearching(true)
       const data = await searchFigures(q)
+      if (perimee) return
       setSearchResults(data)
       setSearching(false)
     }, q ? 250 : 0)
-    return () => clearTimeout(timer)
+    return () => { perimee = true; clearTimeout(timer) }
   }, [query])
 
 

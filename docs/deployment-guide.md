@@ -8,7 +8,7 @@ WakeRef deploys as a **static SPA on Vercel**, backed by a **Supabase** project 
 
 ```
 Vercel (static hosting + CDN)        Supabase (managed, free plan)
-└─ dist/ (Vite build)                ├─ PostgreSQL (RLS, 2 views, 26 RPCs, triggers)
+└─ dist/ (Vite build)                ├─ PostgreSQL (RLS, 2 views, 28 RPCs, triggers)
    served at https://wakeref.app     ├─ Auth (single admin)
                                      ├─ Storage: `videos` (public, 25 MB/file, admin-only listing)
                                      └─ Edge Functions: send-contact, notify-{video,competition,camp}-submission
@@ -60,10 +60,10 @@ Vendor chunking (`build.rolldownOptions.advancedChunks` — Vite 8 / rolldown, *
 2. **Admin user:** comes with the backup; otherwise Authentication → Users. **Sign-ups must be disabled** (Authentication → Sign In / Providers): the admin policies no longer depend on it (`private.is_admin()`), but nobody else needs an account. An account created by hand must be added to `private.admins`: see `recovery.md`, « Inscrire l'admin ».
 3. **Edge Functions + secrets:**
    ```bash
-   npx supabase functions deploy send-contact --project-ref <ref>
-   npx supabase functions deploy notify-video-submission --project-ref <ref>
-   npx supabase functions deploy notify-competition-submission --project-ref <ref>
-   npx supabase functions deploy notify-camp-submission --project-ref <ref>
+   npx supabase functions deploy send-contact --no-verify-jwt --project-ref <ref>
+   npx supabase functions deploy notify-video-submission --no-verify-jwt --project-ref <ref>
+   npx supabase functions deploy notify-competition-submission --no-verify-jwt --project-ref <ref>
+   npx supabase functions deploy notify-camp-submission --no-verify-jwt --project-ref <ref>
    npx supabase secrets set RESEND_API_KEY=re_... NOTIFY_EMAIL=you@example.com WAKEREF_HOOK_SECRET=<random> --project-ref <ref>
    ```
 4. **Webhooks** (Database → Webhooks, INSERT, *Supabase Edge Functions*):
@@ -71,7 +71,7 @@ Vendor chunking (`build.rolldownOptions.advancedChunks` — Vite 8 / rolldown, *
    - `competition_submissions` → `notify-competition-submission`;
    - `camp_submissions` → `notify-camp-submission`.
 
-   **All three** send the header **`x-wakeref-hook: <WAKEREF_HOOK_SECRET>`** (403 without it; 500 if the secret isn't set — a loud failure on purpose).
+   **All three** send the header **`x-wakeref-hook: <WAKEREF_HOOK_SECRET>`** (403 without it; 500 if the secret isn't set — a loud failure on purpose). No `Authorization` header: the functions are deployed with `--no-verify-jwt` (since 2026-12-26), so forgetting that flag on a redeploy makes every webhook fail with a 401.
 5. **Resend:** the `wakeref.app` sender domain must be verified for `contact@` and `notifications@`.
 6. **Storage assets placed by hand:** tour logos at `competitions/tours/<slug>.png` (PNG only — the slug of `tour_name`), the federal logo at `competitions/ffsnw.png`. A missing file degrades to text, never to a broken image.
 

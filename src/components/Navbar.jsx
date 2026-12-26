@@ -89,14 +89,17 @@ export default function Navbar() {
   // Recherche vivante dans le menu, même moteur que la home et le catalogue.
   useEffect(() => {
     const q = menuQuery.trim()
+    // Une réponse lente ne doit pas écraser celle d'une frappe plus récente.
+    let perimee = false
     const timer = setTimeout(async () => {
-      if (!q) { setResults(null); return }
+      if (!q) { setResults(null); setSearching(false); return }
       setSearching(true)
       const data = await searchFigures(q)
+      if (perimee) return
       setResults(data)
       setSearching(false)
     }, q ? 250 : 0)
-    return () => clearTimeout(timer)
+    return () => { perimee = true; clearTimeout(timer) }
   }, [menuQuery])
 
   // À la fermeture, le focus revient sur le bouton qui a ouvert le menu.

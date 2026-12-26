@@ -6,7 +6,7 @@
 
 - **Type:** Monolith — client-rendered React SPA over a Backend-as-a-Service (Supabase)
 - **Primary Language:** JavaScript / JSX (ESM, no TypeScript)
-- **Architecture:** Layered SPA with **no API layer** — RLS + grants + `figures_full` / `figures_card` views + 26 RPCs are the contract
+- **Architecture:** Layered SPA with **no API layer** — RLS + grants + `figures_full` / `figures_card` views + 28 RPCs are the contract
 - **Hosting:** Vercel (static SPA) + Supabase free plan (Postgres / Auth / Storage / 4 Edge Functions)
 - **Three product lines:** the public trick reference, the public agendas (competitions, wake camps), and a **local-first judging suite** (training, scoring sheets, voice capture, shared courses)
 
@@ -57,7 +57,7 @@ New database: restore a backup into an empty Supabase project with `scripts/rest
 
 - **No test runner** — lint reports 9 errors / 7 warnings, **all in the judging module (WIP, accepted)**; everything else is clean.
 - **Hand-managed schema** — live DB → migration (with its grants) → `post_restore` + `schema.sql`. Re-apply `security_invoker` after every `create view`.
-- **Edge Functions:** the three webhook-invoked ones check the `x-wakeref-hook` shared secret — **all three DB webhooks must send that header**, or alerts stop (403). `send-contact` is browser-invoked: validated and escaped, but not rate-limited — see [Architecture → watch-items](./architecture.md#architectural-risks--watch-items).
+- **Edge Functions:** the three webhook-invoked ones check the `x-wakeref-hook` shared secret — **all three DB webhooks must send that header**, or alerts stop (403). `send-contact` is browser-invoked: validated, escaped, and capped at 5 / min and 30 / day for everyone together — see [Architecture → watch-items](./architecture.md#architectural-risks--watch-items).
 - **`Permissions-Policy` must keep `microphone=(self)`** — an empty allowlist silently breaks both voice surfaces in production while dev keeps working.
 - **Judging state never reaches the server** — heats in `localStorage`, the voice dataset in IndexedDB. Only the course (`parcours`) travels, by short code.
 - **Two grid implementations on purpose:** `lib/compoGrids.js` (app) and `France2026.jsx`'s `RAW_GRIDS` (official sheet).

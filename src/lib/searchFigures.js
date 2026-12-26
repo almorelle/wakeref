@@ -38,6 +38,12 @@ function rankByRelevance(results, rawQuery) {
     .map(x => x.f)
 }
 
+// Les seules colonnes que lisent les résultats : `FigureCard` et `RunSaisie` (dont
+// les runs, scorés par `compoGrids.js`). Sans cette liste, chaque frappe rapportait
+// les fiches entières, vidéos et conseils compris.
+const COLS = 'id,slug,name,sport,sports,difficulty,contexts,category_name,category_slug,' +
+  'approach,rotation,rotation_type,spin,inverted,rewind'
+
 // Search figures with abbreviation expansion.
 // Expands the query into terms (e.g. "tb3" → ["ts","bs","3"]),
 // runs one RPC call per term in parallel, then intersects results.
@@ -46,7 +52,7 @@ export async function searchFigures(query) {
   if (terms.length === 0) return []
 
   const searches = await Promise.all(
-    terms.map(term => supabase.rpc('search_figures', { query: term }).then(r => r.data || []))
+    terms.map(term => supabase.rpc('search_figures', { query: term }).select(COLS).then(r => r.data || []))
   )
 
   if (searches.length === 1) return rankByRelevance(searches[0], query)

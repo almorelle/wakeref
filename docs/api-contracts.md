@@ -53,6 +53,8 @@ The definer functions exist for one reason: they are the **only** public path in
 | `competition_view_stats()` | every published comp with `date_precision`, `tour_name`, `cancelled`, `views_30d`, `views_total` | `AdminViews` |
 | `camp_view_stats()` | every published camp with `date_precision`, `cancelled`, `views_30d`, `views_total` | `AdminViews` |
 | `coach_view_stats()` | every public coach with `views_30d`, `views_total` — **never to be shown or sorted by on a public page** | `AdminViews` |
+| `set_competition_videos(cid bigint, vids jsonb)` | `void` — replaces a competition's video list (`[{url, title}]`) in one transaction, array order = display order | `CompetitionForm` |
+| `claim_contact_send()` | `boolean` — books one contact send, `false` past the cap; `service_role` only | Edge Function `send-contact` |
 | `set_camp_coaches(cid bigint, ids bigint[])` | `void` — replaces a camp's coach list in one transaction, array order = display order | `CampForm` |
 
 The nine stats functions are **deliberately not `security definer`**: they read with the caller's rights, so the admin-only RLS on the counter tables still applies. They count views, not visitors — `/admin/vues` says so on screen and must keep doing so.
@@ -123,7 +125,7 @@ Public inserts into the four inboxes and `compositions` are rate-limited by trig
 | `admin/AdminCompositions` | `compositions` |
 | `admin/AdminJudgeRuns` · `JudgeRunForm` | `judge_runs`, Storage `upload`/`remove`/`list` |
 | `admin/AdminParcours` · `ParcoursSetup` | `parcours` (via `lib/judge/api.js`) |
-| `admin/AdminCompetitions` · `CompetitionForm` | `competitions`, `competition_videos`, Storage `upload`/`remove`; `VideoThumbField` |
+| `admin/AdminCompetitions` · `CompetitionForm` | `competitions`, `competition_videos`, rpc `set_competition_videos`, Storage `upload`/`remove`; `VideoThumbField` |
 | `admin/AdminCamps` · `CampForm` | `camps`, rpc `set_camp_coaches`, Storage `upload`/`remove`; `CoachPicker`, `ParkPicker` |
 | `admin/AdminCoaches` · `CoachForm` | `coaches`, Storage `upload`/`remove` |
 | `admin/AdminParks` · `ParkForm` | `parks`, Storage `upload`/`remove` |
@@ -153,12 +155,12 @@ Source under `supabase/functions/`. All read `RESEND_API_KEY` and `NOTIFY_EMAIL`
 
 | Function | Invoked by | Guard | Sends |
 |----------|-----------|-------|-------|
-| `send-contact` | browser — `supabase.functions.invoke('send-contact', { body })` in `Contact.jsx` | CORS preflight; POST only (405); validates the email format and caps `name` ≤ 120, `email` ≤ 254, `message` ≤ 5000 (400 otherwise, same bounds as the form's `maxLength`); strips line breaks from the name (it goes into the subject); **HTML-escapes** every field; 500 if a secret is unset. **No shared secret, no rate limit** — see below | from `contact@wakeref.app`, `reply_to` = sender |
+| `send-contact` | browser — `supabase.functions.invoke('send-contact', { body })` in `Contact.jsx` | CORS preflight; POST only (405); validates the email format and caps `name` ≤ 120, `email` ≤ 254, `message` ≤ 5000 (400 otherwise, same bounds as the form's `maxLength`); strips line breaks from the name (it goes into the subject); **HTML-escapes** every field; 500 if a secret is unset; **429** past 5 sends / min or 30 / day (global), counted by rpc `claim_contact_send` with the project's secret key (`SUPABASE_SECRET_KEYS`, injected). **No shared secret** — see below | from `contact@wakeref.app`, `reply_to` = sender |
 | `notify-video-submission` | DB webhook on `video_submissions` INSERT | **shared secret** `x-wakeref-hook` = `WAKEREF_HOOK_SECRET` (403 / 500 if unset); re-validates the payload (400 on bad shape; integer `figure_id`; links rendered only if `^https?://`); **HTML-escapes** every field | from `notifications@wakeref.app` |
 | `notify-competition-submission` | DB webhook on `competition_submissions` INSERT | **shared secret**: header `x-wakeref-hook` must equal `WAKEREF_HOOK_SECRET` (403 otherwise, 500 if unset); re-validates the payload (400 on bad shape, `^https?://` on the URL); **HTML-escapes** every field | from `notifications@wakeref.app` |
 | `notify-camp-submission` | DB webhook on `camp_submissions` INSERT | same code as `notify-competition-submission` (`_shared/notifySubmission.ts`), so the same guards; editing it means redeploying both | from `notifications@wakeref.app` |
 
-Why the secret: `verify_jwt` is satisfied by the anon key, which is public by construction — without it the function is a mail relay anyone can post to directly, bypassing the table's CHECKs and rate limit. The three webhook-invoked functions share the same secret. `send-contact` can't use one: it is called from the browser, so any secret would ship in the bundle. It is limited to what works without storing the message (the privacy policy promises contact messages only transit by e-mail): validation, bounds, escaping. A caller holding the anon key can still send well-formed messages to `NOTIFY_EMAIL` without any rate limit (see *Watch-items* in `architecture.md`).
+Why the secret: `verify_jwt` is satisfied by the anon key, which is public by construction — without it the function is a mail relay anyone can post to directly, bypassing the table's CHECKs and rate limit. The three webhook-invoked functions share the same secret. `send-contact` can't use one: it is called from the browser, so any secret would ship in the bundle. It is limited to what works without storing the message (the privacy policy promises contact messages only transit by e-mail): validation, bounds, escaping, and a global cap that stores only send times (see *Watch-items* in `architecture.md`).
 
 Responses: `{ ok: boolean }` (200 / 500), plus `{ ok: false, reason }` on the guarded function's rejections.
 

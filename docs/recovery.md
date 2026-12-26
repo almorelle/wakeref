@@ -146,7 +146,7 @@ Ne pas lancer `wakeref_post_restore.sql` ensuite : l'archive contient déjà tou
 - [ ] **Edge Functions et secrets** :
   ```bash
   for f in send-contact notify-video-submission notify-competition-submission notify-camp-submission; do
-    npx supabase functions deploy "$f" --project-ref <ref>
+    npx supabase functions deploy "$f" --no-verify-jwt --project-ref <ref>
   done
   npx supabase secrets set RESEND_API_KEY=… NOTIFY_EMAIL=… WAKEREF_HOOK_SECRET=<nouveau> --project-ref <ref>
   ```

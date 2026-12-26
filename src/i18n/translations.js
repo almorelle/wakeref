@@ -449,6 +449,7 @@ export const t = {
     contactSending:   'Envoi en cours…',
     contactSuccess:   'Message envoyé ! Je te répondrai dès que possible.',
     contactError:     'Une erreur est survenue. Réessaie ou contacte-moi directement.',
+    contactFlood:     'Trop de messages reçus à l’instant : le tien n’est pas parti. Réessaie un peu plus tard.',
 
     // Submit video
     submit:            'Soumettre',
@@ -924,6 +925,7 @@ export const t = {
     contactSending:   'Sending…',
     contactSuccess:   'Message sent! I will get back to you as soon as possible.',
     contactError:     'Something went wrong. Please try again.',
+    contactFlood:     'Too many messages just now: yours was not sent. Please try again a little later.',
 
     // Submit video
     submit:            'Submit',

@@ -143,7 +143,7 @@ Deliberately absent: **no status column** (past / live / upcoming are derived fr
 | `sort_order` | `integer` | index `(competition_id, sort_order)` |
 | `created_at` | `timestamptz` | |
 
-A dedicated table (not JSONB) because rows are ordered and individually edited. `CompetitionForm` saves them by **wholesale delete-then-insert without a transaction** — it validates first, but a network cut between the two statements leaves the list empty (known, accepted while a single admin edits).
+A dedicated table (not JSONB) because rows are ordered and individually edited. `CompetitionForm` replaces the whole list **in one transaction** through the `set_competition_videos(cid, vids)` RPC (migration 0041); array order is display order. `security invoker`, granted to `authenticated` only.
 
 ### `competition_submissions`
 | Column | Type | Notes |
@@ -219,10 +219,10 @@ Same columns, statuses and column-scoped anon INSERT (`name, date_text, url`) as
 ## Inboxes & engagement
 
 ### `video_submissions`
-`figure_id` (FK, NOT NULL), `source_url` (NOT NULL), `title`, `creator_name`, `creator_url`, `caption`, `status` (`pending` | `approved` | `rejected`), `submitted_at` (indexed desc). Anon INSERT is granted **per column** (the six content fields), so a client can neither back-date a row nor insert it pre-approved. Each insert fires `notify-video-submission`.
+`figure_id` (FK, NOT NULL), `source_url` (NOT NULL), `title`, `creator_name`, `creator_url`, `caption`, `status` (`pending` | `approved` | `rejected`), `submitted_at` (indexed desc). Anon INSERT is granted **per column** (the six content fields), so a client can neither back-date a row nor insert it pre-approved. Bounded since migration 0041: both URLs ≤ 500 and `^https?://`, `title` ≤ 160, `creator_name` ≤ 120, `caption` ≤ 2000. Each insert fires `notify-video-submission`.
 
 ### `takedown_requests`
-`video_id` (FK → `videos`), `name`, `email` (NOT NULL), `message`, `handled` (default `false`), `created_at` (indexed desc). Anon INSERT granted on `video_id, name, email, message` only.
+`video_id` (FK → `videos`), `name`, `email` (NOT NULL), `message`, `handled` (default `false`), `created_at` (indexed desc). Anon INSERT granted on `video_id, name, email, message` only. Bounded since migration 0041: `name` ≤ 120, `email` 3–254, `message` ≤ 5000.
 
 ### `compositions` — saved Compo runs
 | Column | Type | Notes |
@@ -242,6 +242,7 @@ Same columns, statuses and column-scoped anon INSERT (`name, date_text, url`) as
 | `camp_submissions` | `camp_submissions_rate_limit` | 10 / min and 60 / day | idem (migration 0027) |
 | `video_submissions` | `video_submissions_rate_limit` | 10 / min and 60 / day | idem (migration 0026) |
 | `takedown_requests` | `takedown_requests_rate_limit` | 10 / min and 60 / day | idem (migration 0026) |
+| `private.contact_sends` | *(none: `claim_contact_send()`, called by `send-contact`)* | 5 / min and 30 / day | stores only `sent_at`, erased after a day (migration 0042) |
 
 All `security definer`, raising `errcode = 'PT429'` with a French message the forms display. The cap is **global, not per submitter** — Postgres cannot see the IP — so it protects the admin's inbox, not the form's availability.
 
@@ -338,7 +339,6 @@ The `figures` columns plus:
 
 | Index | Target | Purpose |
 |-------|--------|---------|
-| `figures_search_idx` | GIN on `to_tsvector('french', immutable_unaccent(name‖description))` | French full-text search |
 | `videos_figure_id_idx` | `videos(figure_id) WHERE takedown_requested = false` | video aggregation |
 | `figures_switch_of_idx`, `figures_built_on_id_idx`, `figures_category_id_idx` | `figures` | switch groups, tree, category join |
 | `prerequisites_requires_id_idx` | `prerequisites(requires_id)` | prerequisite sub-query |
@@ -352,7 +352,7 @@ The `figures` columns plus:
 
 ## Extensions
 
-`unaccent` (in the `extensions` schema), wrapped by `public.immutable_unaccent(text)` so it can sit in the GIN index expression.
+`unaccent` (in the `extensions` schema), wrapped by `public.immutable_unaccent(text)` used by `search_figures`. No full-text index: `figures_search_idx` could not serve a query that also reads the aliases, dropped by migration 0042.
 
 ## Row-Level Security summary
 

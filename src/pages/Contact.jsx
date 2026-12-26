@@ -9,7 +9,7 @@ export default function Contact() {
   const tr = useT()
   const id = useId()
   const [form, setForm] = useState({ name: '', email: '', message: '' })
-  const [status, setStatus] = useState('idle') // idle | sending | success | error
+  const [status, setStatus] = useState('idle') // idle | sending | success | flood | error
   // Le formulaire disparaît avec le bouton : le focus suit la confirmation.
   const successRef = useRef(null)
   useEffect(() => { if (status === 'success') successRef.current?.focus() }, [status])
@@ -25,7 +25,8 @@ export default function Contact() {
         setStatus('success')
         setForm({ name: '', email: '', message: '' })
       } else {
-        setStatus('error')
+        // 429 = plafond d'envois atteint : « réessaie plus tard », pas une panne.
+        setStatus(error.context?.status === 429 ? 'flood' : 'error')
       }
     } catch {
       setStatus('error')
@@ -98,6 +99,9 @@ export default function Contact() {
                 onChange={e => set('message', e.target.value)}
               />
             </div>
+            {status === 'flood' && (
+              <p className={styles.error} role="alert">{tr.contactFlood}</p>
+            )}
             {status === 'error' && (
               <p className={styles.error} role="alert">{tr.contactError}</p>
             )}

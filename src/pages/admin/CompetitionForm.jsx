@@ -47,20 +47,17 @@ const CONFIG = {
       .select('id, url, title, sort_order').eq('competition_id', comp.id).order('sort_order')
     return { items: data || [], error: error ? 'Vidéos illisibles — enregistrement bloqué.' : null }
   },
-  // Les vidéos sont peu nombreuses : on remplace le jeu complet plutôt que de
-  // comparer ligne à ligne.
+  // Le jeu complet est remplacé d'un bloc par la RPC (migration 0041).
   saveItems: async (cid, videos) => {
-    await supabase.from('competition_videos').delete().eq('competition_id', cid)
-    const rows = videos.filter(v => v.url.trim())
-      .map((v, i) => ({ competition_id: cid, url: v.url.trim(), title: v.title?.trim() || null, sort_order: i }))
-    if (!rows.length) return null
-    const { error } = await supabase.from('competition_videos').insert(rows)
+    const vids = videos.filter(v => v.url.trim())
+      .map(v => ({ url: v.url.trim(), title: v.title?.trim() || null }))
+    const { error } = await supabase.rpc('set_competition_videos', { cid, vids })
     return error ? 'Compétition enregistrée, mais les vidéos ont échoué : ' + error.message : null
   },
 }
 
-// Le CHECK competition_videos_url_check rejetterait tout le lot APRÈS que les
-// lignes existantes ont été supprimées : on filtre avant d'y toucher.
+// Le CHECK de `competition_videos` refuserait tout le lot, une fois la fiche déjà
+// enregistrée : on le dit avant.
 const lienInvalide = ({ url }) => {
   const u = url.trim()
   return u && (u.length > 500 || !/^https?:\/\//i.test(u))

@@ -11,6 +11,10 @@ import Spinner from '../components/Spinner'
 import MediaToggle from '../components/MediaToggle'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
+// Colonnes explicites : la fiche entière (conseils, arbre de progression…) pèse
+// près de quatre fois plus.
+const COLS = 'id,name,sport,sports,description,description_en,category_slug,category_name,switch_versions,videos'
+
 // Disciplines d'une figure : `sports[]` (⊇ native) avec repli sur `sport` seul.
 function figureSports(f) {
   return (Array.isArray(f.sports) && f.sports.length) ? f.sports : (f.sport ? [f.sport] : [])
@@ -120,7 +124,7 @@ export default function Quiz() {
   const videoPaused = pauseChoisie ?? sobre
 
   useEffect(() => {
-    supabase.from('figures_full').select('*').eq('is_switch', false).then(({ data }) => {
+    supabase.from('figures_full').select(COLS).eq('is_switch', false).then(({ data }) => {
       if (data) setAllFigures(data)
       setLoading(false)
     })

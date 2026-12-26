@@ -578,17 +578,17 @@ function TakedownDialog({ form, setForm, sent, error, sending, onSubmit, onClose
               <p className={styles.takedownInfo}>{tr.takedownInfo}</p>
               <div className="field">
                 <label htmlFor={`${id}-name`}>{tr.takedownName}</label>
-                <input id={`${id}-name`} name="name" autoComplete="name" className="input" type="text" placeholder={tr.takedownNamePh}
+                <input id={`${id}-name`} name="name" maxLength={120} autoComplete="name" className="input" type="text" placeholder={tr.takedownNamePh}
                   value={form.name} onChange={set('name')} />
               </div>
               <div className="field">
                 <label htmlFor={`${id}-email`}>{tr.takedownEmail} *</label>
-                <input id={`${id}-email`} name="email" autoComplete="email" spellCheck={false} className="input" type="email" required placeholder="email@example.com"
+                <input id={`${id}-email`} name="email" maxLength={254} autoComplete="email" spellCheck={false} className="input" type="email" required placeholder="email@example.com"
                   value={form.email} onChange={set('email')} />
               </div>
               <div className="field">
                 <label htmlFor={`${id}-message`}>{tr.takedownMessage}</label>
-                <textarea id={`${id}-message`} name="message" className={`input ${styles.takedownTextarea}`} rows={3} placeholder={tr.takedownMsgPh}
+                <textarea id={`${id}-message`} name="message" maxLength={5000} className={`input ${styles.takedownTextarea}`} rows={3} placeholder={tr.takedownMsgPh}
                   value={form.message} onChange={set('message')} />
               </div>
               {error && (

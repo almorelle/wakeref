@@ -652,12 +652,6 @@ $$;
 -- ────────────────────────────────────────────────────────────
 -- 3. INDEX
 -- ────────────────────────────────────────────────────────────
--- Recherche plein-texte français (unaccent).
-create index if not exists figures_search_idx on figures
-  using gin(to_tsvector('french', public.immutable_unaccent(
-    coalesce(name,'') || ' ' || coalesce(description,'')
-  )));
-
 -- Clés étrangères sollicitées par la vue figures_full et le groupe switch.
 -- Agrégation des vidéos (filtre figure_id + takedown_requested).
 create index if not exists videos_figure_id_idx
@@ -1514,6 +1508,91 @@ insert into public.page_routes (path, label) values
   ('/wake-camps/proposer', 'Proposer un wake camp'),
   ('/wake-camps/coachs',   'Wake camps par coach')
 on conflict (path) do nothing;
+
+-- ── set_competition_videos (migration 0041) ────────────────────────────────────────────────
+-- Remplace les vidéos d'une compétition en UNE transaction (jumelle de
+-- set_camp_coaches, 0035) : un « supprimer puis réinsérer » depuis le navigateur
+-- pouvait s'arrêter au milieu et vider la liste. `vids` = [{ url, title }], dans
+-- l'ordre d'affichage. `security invoker` : la RLS s'applique.
+create or replace function public.set_competition_videos(cid bigint, vids jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  -- Un null passerait pour une liste vide, donc pour « tout supprimer ».
+  if jsonb_typeof(vids) is distinct from 'array' then
+    raise exception 'vids doit être un tableau' using errcode = '22023';
+  end if;
+  delete from public.competition_videos where competition_id = cid;
+  insert into public.competition_videos (competition_id, url, title, sort_order)
+  select cid, t.v->>'url', nullif(btrim(t.v->>'title'), ''), t.ord - 1
+    from jsonb_array_elements(vids) with ordinality as t(v, ord);
+end;
+$$;
+revoke execute on function public.set_competition_videos(bigint, jsonb) from public, anon;
+grant  execute on function public.set_competition_videos(bigint, jsonb) to authenticated;
+
+-- ── Bornes de deux boîtes publiques (migration 0041) ─────────────────
+-- Les `maxLength` des formulaires (SubmitVideo, modale de retrait) reprennent ces
+-- valeurs ; ils se contournent en appelant l'API, la base est la seule frontière.
+alter table public.video_submissions drop constraint if exists video_submissions_bornes;
+alter table public.video_submissions add constraint video_submissions_bornes check (
+  char_length(source_url) <= 500 and source_url ~* '^https?://' and
+  (creator_url is null or (char_length(creator_url) <= 500 and creator_url ~* '^https?://')) and
+  coalesce(char_length(title), 0)        <= 160 and
+  coalesce(char_length(creator_name), 0) <= 120 and
+  coalesce(char_length(caption), 0)      <= 2000
+);
+
+alter table public.takedown_requests drop constraint if exists takedown_requests_bornes;
+alter table public.takedown_requests add constraint takedown_requests_bornes check (
+  char_length(email) between 3 and 254 and
+  coalesce(char_length(name), 0)    <= 120 and
+  coalesce(char_length(message), 0) <= 5000
+);
+
+-- ── Plafond du formulaire de contact (migration 0042) ──────────────────────────────────────
+-- Les messages partent par courriel et ne sont JAMAIS stockés (politique de
+-- confidentialité). On ne retient que l'heure des envois : ni nom, ni adresse, ni
+-- contenu, et chaque ligne est effacée au bout d'un jour.
+create table if not exists private.contact_sends (
+  sent_at timestamptz not null default now()
+);
+-- Ni policy ni grant : on n'y touche que par la fonction ci-dessous.
+alter table private.contact_sends enable row level security;
+revoke all on private.contact_sends from public, anon, authenticated;
+
+-- Réserve un envoi : true = envoyer, false = plafond atteint (5 par minute, 30 par
+-- jour, GLOBAL). Plus bas que les boîtes de propositions : Resend a un quota
+-- quotidien, partagé avec leurs alertes.
+create or replace function public.claim_contact_send()
+returns boolean
+language plpgsql security definer
+set search_path = '' as $$
+declare
+  last_minute integer;
+  last_day    integer;
+begin
+  -- Un appel à la fois : sinon une rafale simultanée compterait toute avant
+  -- d'écrire, et passerait entière.
+  perform pg_advisory_xact_lock(hashtext('claim_contact_send'));
+  delete from private.contact_sends where sent_at <= now() - interval '1 day';
+  select count(*) filter (where sent_at > now() - interval '1 minute'), count(*)
+    into last_minute, last_day
+  from private.contact_sends;
+  if last_minute >= 5 or last_day >= 30 then
+    return false;
+  end if;
+  insert into private.contact_sends default values;
+  return true;
+end;
+$$;
+-- L'Edge Function seule (clé secrète) : ouverte à anon, elle permettrait d'épuiser
+-- le plafond sans même envoyer de message.
+revoke execute on function public.claim_contact_send() from public, anon, authenticated;
+grant  execute on function public.claim_contact_send() to service_role;
 
 -- ── Fonctions trigger hors RPC (migration 0032) ──────────────────────────────
 -- En fin de fichier : les cinq fonctions doivent exister. Les triggers n'ont pas

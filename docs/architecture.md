@@ -8,7 +8,7 @@
 
 Three decisions define the shape:
 
-1. **Thick database, thin client, no API layer.** The deploy artifact stays a static `dist/`; correctness and security are pushed into Postgres. **RLS + grants + the `figures_full` / `figures_card` views + 26 RPCs are the de-facto API contract.**
+1. **Thick database, thin client, no API layer.** The deploy artifact stays a static `dist/`; correctness and security are pushed into Postgres. **RLS + grants + the `figures_full` / `figures_card` views + 28 RPCs are the de-facto API contract.**
 2. **The judging tools are local-first.** Heat state, run capture, speech models and the training dataset never leave the judge's device. Only the **parcours** (course) travels, via a short code and a `security definer` RPC. No multi-judge sync, no server-side scoring.
 3. **Point, don't host.** Videos render as outbound thumbnails — no embedded player anywhere; only files WakeRef hosts itself play in place. Traffic goes to the author who agreed to be referenced.
 
@@ -69,7 +69,7 @@ See `data-models.md`. Key ideas:
 - **Public inboxes** (`video_submissions`, `takedown_requests`, `competition_submissions`, `camp_submissions`, `compositions`): insert-only for `anon`, column-scoped grants, **rate-limited by statement-level triggers** (10/min + 60/day; 20/min + 200/day for compositions).
 - **Audience counters** (`figure_views`, `page_views` + its `page_routes` whitelist, `competition_views`, `camp_views`, `coach_views`): per-day buckets written only through `security definer` RPCs, deduped once per browser per day client-side, read by admin-only invoker RPCs. No identifier, no IP, no cookie.
 - **Judging content:** `judge_runs` (reference run + `solution`, public through two RPCs) and `parcours` (course, public by short code).
-- **French full-text search** via a GIN index over `unaccent`-normalized text + client-side abbreviation expansion.
+- **French full-text search** over `unaccent`-normalized names, descriptions and aliases (no index: a few hundred rows) + client-side abbreviation expansion.
 
 ## Domain engines (React-free modules)
 
@@ -106,12 +106,12 @@ No app server, so **PostgreSQL RLS + grants are the security boundary** — and 
 - **`judge_runs` and `parcours` have no `anon` policy** — public access only through `security definer` RPCs.
 - **Stats RPCs are invoker + `authenticated`-only**, so the counters' admin-only RLS still applies.
 - **Storage:** public bucket reads, but listing (`storage.objects` SELECT), upload and delete are admin-only; 25 MB per file at the bucket.
-- **Edge Functions** are reachable with the public anon key. The three webhook-invoked ones require a shared-secret header (`x-wakeref-hook`); all four HTML-escape what they receive. `send-contact`, called from the browser, can only validate and bound its input — a secret there would ship in the bundle.
+- **Edge Functions** are reachable with the public anon key. The three webhook-invoked ones require a shared-secret header (`x-wakeref-hook`); all four HTML-escape what they receive. `send-contact`, called from the browser, can't use one (it would ship in the bundle): it validates and bounds its input, and a database cap limits the sends.
 - The client-side `AdminLayout` guard is UX only.
 
 ## API design
 
-No REST API is authored. The contract surface: **PostgREST** over tables and the two views; **26 RPCs** (10 `security definer`); **Storage** (`videos` bucket, name conventions `thumbnails/<shortcode>.jpg`, `competitions/tours/<slug>.png`); **Edge Functions** `send-contact` (browser) and three DB-webhook alerts. Details in `api-contracts.md`.
+No REST API is authored. The contract surface: **PostgREST** over tables and the two views; **28 RPCs** (11 `security definer`); **Storage** (`videos` bucket, name conventions `thumbnails/<shortcode>.jpg`, `competitions/tours/<slug>.png`); **Edge Functions** `send-contact` (browser) and three DB-webhook alerts. Details in `api-contracts.md`.
 
 ## Source tree
 
@@ -141,11 +141,11 @@ Top-level folders: `project-overview.md`; pages, components and hooks: `componen
 
 1. **No automated tests.** Lint is the only guard; the judging module's 16 lint findings are accepted WIP noise.
 2. **Hand-managed schema.** Live DB → migrations → `post_restore` + `schema.sql`, all kept in sync by hand. Two known failure modes: a view recreated without `security_invoker` (leaks unpublished rows) and a table created with a policy but no grant.
-3. **`send-contact` has no rate limit.** Since 2026-09-30 it validates, bounds and escapes its input, but any caller with the (public) anon key can still send well-formed messages to `NOTIFY_EMAIL` as fast as they like. A real cap needs server-side state — e.g. routing the form through a rate-limited table + webhook like the other inboxes, which would contradict the privacy policy's "transmitted by e-mail, then deleted" unless it is rewritten. Impact bounded: mail only goes to the admin.
+3. **`send-contact` is capped globally, not per sender** (5 / min, 30 / day, migration 0042): `claim_contact_send()` keeps only the time of each send, for one day — never the message, as the privacy policy promises. Anyone can still use up the day's allowance and close the form until the next day; the cap protects the Resend quota shared with the submission alerts.
 4. **Rate limits are global, not per submitter** — ten posts in a minute close a form for everyone. Per-IP limiting would need an Edge Function or a captcha.
 5. **Judging state is device-local and unbacked.** Clearing a judge's site data loses a heat.
 6. **Values referenced by name, not by key.** Scoring grids reference figure slugs (`SCORING_SLUGS`, dev-only guard); tour logos and pages hang on `slugify(tour_name)` — renaming a tour detaches its logo until the file is renamed.
-7. **`competition_videos` saved by delete-then-insert without a transaction** — a network cut in between empties the list. Accepted while one admin edits; the fix is an RPC like `set_camp_coaches`, which already does it for camps.
+7. ~~`competition_videos` saved without a transaction~~ — fixed by the `set_competition_videos` RPC (migration 0041), the twin of `set_camp_coaches`.
 8. **Uploaded file type is not verified** (no magic-byte check); bounded by admin-only writes.
 9. **Admin rights rest on one row in `private.admins`** (migration 0040). An account missing from it signs in but can neither write nor read private data. New admin policies must call `private.is_admin()`, never test `authenticated`. Sign-ups stay disabled anyway: `authenticated` keeps table-wide INSERT on the public inboxes, without anon's column restrictions.
 10. **The database cannot be rebuilt without a backup.** The daily job is the only source of dumps, so a failing run must not be ignored. See `recovery.md`.

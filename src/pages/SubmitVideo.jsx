@@ -99,6 +99,7 @@ export default function SubmitVideo() {
               <input
                 id={`${id}-url`}
                 name="source_url"
+                maxLength={500}
                 autoComplete="off"
                 className="input"
                 type="url"
@@ -114,6 +115,7 @@ export default function SubmitVideo() {
               <input
                 id={`${id}-title`}
                 name="title"
+                maxLength={160}
                 autoComplete="off"
                 className="input"
                 type="text"
@@ -129,6 +131,7 @@ export default function SubmitVideo() {
                 <input
                   id={`${id}-creator`}
                   name="creator_name"
+                  maxLength={120}
                   autoComplete="off"
                   className="input"
                   type="text"
@@ -142,6 +145,7 @@ export default function SubmitVideo() {
                 <input
                   id={`${id}-creator-url`}
                   name="creator_url"
+                  maxLength={500}
                   autoComplete="off"
                   className="input"
                   type="url"
@@ -157,6 +161,7 @@ export default function SubmitVideo() {
               <textarea
                 id={`${id}-caption`}
                 name="caption"
+                maxLength={2000}
                 className={`input ${styles.textarea}`}
                 rows={3}
                 placeholder={tr.submitCaptionPh}

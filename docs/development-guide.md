@@ -89,10 +89,10 @@ The two house models are published on Hugging Face and loaded at runtime:
 ## Edge Functions (email)
 
 ```bash
-npx supabase functions deploy send-contact --project-ref <ref>
-npx supabase functions deploy notify-video-submission --project-ref <ref>
-npx supabase functions deploy notify-competition-submission --project-ref <ref>
-npx supabase functions deploy notify-camp-submission --project-ref <ref>
+npx supabase functions deploy send-contact --no-verify-jwt --project-ref <ref>
+npx supabase functions deploy notify-video-submission --no-verify-jwt --project-ref <ref>
+npx supabase functions deploy notify-competition-submission --no-verify-jwt --project-ref <ref>
+npx supabase functions deploy notify-camp-submission --no-verify-jwt --project-ref <ref>
 npx supabase secrets set RESEND_API_KEY=re_... NOTIFY_EMAIL=you@example.com WAKEREF_HOOK_SECRET=<random> --project-ref <ref>
 ```
 

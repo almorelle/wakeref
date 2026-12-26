@@ -7,6 +7,10 @@ CREATE TABLE private.admins (
                                      created_at timestamp with time zone NOT NULL DEFAULT now(),
                                      CONSTRAINT admins_pkey PRIMARY KEY (user_id)
 );
+-- Heures d'envoi du formulaire de contact, gardées un jour (migration 0042). Aucun contenu.
+CREATE TABLE private.contact_sends (
+                                     sent_at timestamp with time zone NOT NULL DEFAULT now()
+);
 CREATE TABLE public.categories (
                                    id integer NOT NULL DEFAULT nextval('categories_id_seq'::regclass),
                                    name text NOT NULL UNIQUE,
@@ -88,6 +92,7 @@ CREATE TABLE public.takedown_requests (
                                           handled boolean NOT NULL DEFAULT false,
                                           created_at timestamp with time zone DEFAULT now(),
                                           CONSTRAINT takedown_requests_pkey PRIMARY KEY (id),
+                                          CONSTRAINT takedown_requests_bornes CHECK (char_length(email) >= 3 AND char_length(email) <= 254 AND coalesce(char_length(name), 0) <= 120 AND coalesce(char_length(message), 0) <= 5000),
                                           CONSTRAINT takedown_requests_video_id_fkey FOREIGN KEY (video_id) REFERENCES public.videos(id)
 );
 CREATE TABLE public.video_submissions (
@@ -101,6 +106,7 @@ CREATE TABLE public.video_submissions (
                                           status text NOT NULL DEFAULT 'pending'::text CHECK (status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])),
                                           submitted_at timestamp with time zone DEFAULT now(),
                                           CONSTRAINT video_submissions_pkey PRIMARY KEY (id),
+                                          CONSTRAINT video_submissions_bornes CHECK (char_length(source_url) <= 500 AND source_url ~* '^https?://' AND (creator_url IS NULL OR (char_length(creator_url) <= 500 AND creator_url ~* '^https?://')) AND coalesce(char_length(title), 0) <= 160 AND coalesce(char_length(creator_name), 0) <= 120 AND coalesce(char_length(caption), 0) <= 2000),
                                           CONSTRAINT video_submissions_figure_id_fkey FOREIGN KEY (figure_id) REFERENCES public.figures(id)
 );
 CREATE TABLE public.compositions (
