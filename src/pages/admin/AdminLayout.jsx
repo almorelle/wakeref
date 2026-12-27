@@ -20,8 +20,10 @@ export default function AdminLayout() {
   const logo = <><span className={styles.logoMark} aria-hidden="true" />WakeRef</>
 
   useEffect(() => {
-    if (!loading && !session) navigate('/admin/login')
-  }, [session, loading, navigate])
+    // La page demandée suit dans l'état du routeur, pas dans l'URL : personne ne
+    // peut fabriquer un lien de connexion qui renvoie ailleurs.
+    if (!loading && !session) navigate('/admin/login', { replace: true, state: { from: location } })
+  }, [session, loading, navigate, location])
 
   // Échap ferme le drawer mobile (le clic sur le backdrop le fait déjà).
   useEffect(() => {

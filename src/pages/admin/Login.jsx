@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import styles from './Login.module.css'
 
 export default function Login() {
   const { signIn } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -18,7 +19,8 @@ export default function Login() {
     const { error } = await signIn(email, password)
     setLoading(false)
     if (error) setError(error.message)
-    else navigate('/admin')
+    // La page qui a renvoyé ici (lien d'édition ouvert sans session), sinon l'accueil.
+    else navigate(state?.from ?? '/admin', { replace: true })
   }
 
   return (
