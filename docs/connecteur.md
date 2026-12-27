@@ -2,7 +2,12 @@
 
 Permet à Claude (web et mobile) d'appeler WakeRef pendant une conversation. Un seul utilisateur : l'admin.
 
-**État : essai minimal.** Un outil, `lister_parks`, en lecture.
+| Outil | Effet |
+|---|---|
+| `lister_parks`, `lister_coachs` | Numéro, nom et lien de chaque fiche |
+| `creer_brouillon` | Crée une compétition ou un camp **non publié** (10 par minute, 40 par jour) |
+
+La façon de lire une affiche et l'accord à demander avant de créer sont dans le skill : `docs/skill-connecteur/wakeref-evenement/SKILL.md`.
 
 ```
 Claude ──clé──▶ Edge Function `mcp` ──clé──▶ fonctions SQL `connector_*`
@@ -12,7 +17,7 @@ La base vérifie la clé et fixe les limites. L'Edge Function ne fait que transm
 
 ## Installer
 
-1. Appliquer `scripts/migrations/0043-connecteur-claude.sql` dans l'éditeur SQL.
+1. Appliquer `scripts/migrations/0043-connecteur-claude.sql`, puis `0044-connecteur-brouillons.sql`, dans l'éditeur SQL.
 2. Déployer la fonction :
    ```bash
    npx supabase functions deploy mcp --no-verify-jwt --project-ref <ref>
@@ -23,7 +28,22 @@ La base vérifie la clé et fixe les limites. L'Edge Function ne fait que transm
    - adresse : `https://<ref>.supabase.co/functions/v1/mcp` ;
    - connexion : **clé API**, envoyée en **Authorization: Bearer**.
 4. Lancer `scripts/cle-connecteur.sh` : il donne le SQL à exécuter, puis la clé à coller dans Claude. Si Claude demande la valeur complète de l'en-tête, taper `Bearer ` devant la clé.
-5. Demander à Claude : « liste mes parks WakeRef ».
+5. Dans les permissions du connecteur, régler `creer_brouillon` sur **Toujours demander** (ou « Demander une approbation »).
+6. Importer le skill dans les réglages de Claude, en zip :
+   ```bash
+   cd docs/skill-connecteur && zip -r ~/Downloads/wakeref-evenement.zip wakeref-evenement
+   ```
+7. Demander à Claude : « liste mes parks WakeRef ».
+
+Après un changement d'outil : redéployer la fonction, puis actualiser le connecteur dans Claude. Après un changement du skill : le réimporter.
+
+## Voir ce que Claude a créé
+
+```sql
+select * from private.connector_drafts order by id desc;
+```
+
+Une fiche supprimée dans l'admin y reste : cette table sert aussi à compter pour le plafond.
 
 ## Couper l'accès
 

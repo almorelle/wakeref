@@ -2,7 +2,7 @@
 //
 // Ce n'est qu'un traducteur entre Claude et la base : la clé reçue est transmise
 // telle quelle, et c'est la base qui la vérifie et borne ce qu'elle permet
-// (migration 0043). Donc ici : clé PUBLIQUE seulement, jamais la clé secrète ni
+// (migrations 0043 et 0044). Donc ici : clé PUBLIQUE seulement, jamais la clé secrète ni
 // `service_role`, qui contourneraient ces contrôles.
 //
 // Se déploie avec `--no-verify-jwt` : la clé du connecteur n'est pas un JWT.
@@ -10,6 +10,7 @@
 // Versions exactes à dessein : une dépendance s'exécute avec les secrets du projet
 // dans son environnement. Ne pas les remplacer par des plages (`^`).
 import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@2.5.0'
+import { z } from 'npm:zod@4.6.7'
 
 const URL_BASE = Deno.env.get('SUPABASE_URL')
 
@@ -32,10 +33,12 @@ const erreur = (status: number, message: string) =>
   })
 
 class CleRefusee extends Error {}
+// Refus motivé par la base : son message est écrit pour être lu par Claude.
+class Refus extends Error {}
 
-// Les messages de la base vont dans les logs, pas à l'appelant. La clé n'est
+// Hors refus motivés, les messages de la base vont dans les logs. La clé n'est
 // jamais journalisée.
-async function rpc(cle: string, fonction: string): Promise<unknown> {
+async function rpc(cle: string, fonction: string, corps: unknown = {}): Promise<unknown> {
   const res = await fetch(`${URL_BASE}/rest/v1/rpc/${fonction}`, {
     method: 'POST',
     headers: {
@@ -43,7 +46,7 @@ async function rpc(cle: string, fonction: string): Promise<unknown> {
       'x-wakeref-connector': cle,
       'Content-Type': 'application/json',
     },
-    body: '{}',
+    body: JSON.stringify(corps),
     signal: AbortSignal.timeout(10_000),
   })
   if (!res.ok) {
@@ -51,14 +54,39 @@ async function rpc(cle: string, fonction: string): Promise<unknown> {
     // PT401 = refus de la base. Un autre 401 vient de la clé publique : c'est une
     // panne de configuration, à ne pas présenter comme une clé refusée.
     if (detail.includes('"PT401"')) throw new CleRefusee()
+    if (/"PT4(22|29)"/.test(detail)) throw new Refus(JSON.parse(detail).message)
     console.error('rpc', fonction, res.status, detail)
     throw new Error('WakeRef ne répond pas correctement. Réessaie plus tard.')
   }
   return await res.json()
 }
 
+const lien = (quoi: string) => z.string().max(500).optional().describe(`${quoi} (https://…)`)
+
+// `strictObject` : un champ inventé est refusé au lieu d'être ignoré en silence.
+// La base revérifie tout ; ce schéma sert surtout à guider Claude.
+const BROUILLON = z.strictObject({
+  type: z.enum(['competition', 'camp']),
+  nom: z.string().min(1).max(160).describe('Nom officiel, tel que sur la source, sans la date ni le park'),
+  date_debut: z.string().optional().describe('AAAA-MM-JJ. Seulement si le jour exact est connu'),
+  date_fin: z.string().optional().describe('AAAA-MM-JJ. Omettre pour un seul jour'),
+  annee: z.number().int().optional().describe('À la place des dates, quand seule l’année est sûre'),
+  park_id: z.number().int().optional().describe('Numéro venant de lister_parks. Omettre si inconnu'),
+  coach_ids: z.array(z.number().int()).max(20).optional().describe('Camps seulement. Numéros venant de lister_coachs, dans l’ordre d’affichage'),
+  affiliation: z.enum(['independent', 'federal']).optional().describe('Compétitions seulement. federal = organisée par une fédération'),
+  tour_name: z.string().max(160).optional().describe('Compétitions seulement. Nom du circuit, orthographe identique aux autres étapes'),
+  tour_url: lien('Compétitions seulement. Site du circuit'),
+  info_url: lien('Page d’infos, ou publication d’origine'),
+  entry_url: lien('Inscription'),
+  organiser_instagram_url: lien('Compte Instagram de l’organisateur'),
+  live_video_url: lien('Compétitions seulement. Live vidéo'),
+  live_scoring_url: lien('Compétitions seulement. Live scoring'),
+})
+
+const texte = (t: string, isError = false) => ({ content: [{ type: 'text' as const, text: t }], isError })
+
 function serveur(cle: string) {
-  const server = new McpServer({ name: 'wakeref', version: '0.1.0' })
+  const server = new McpServer({ name: 'wakeref', version: '0.2.0' })
 
   server.registerTool('lister_parks', {
     title: 'Lister les parks',
@@ -68,6 +96,34 @@ function serveur(cle: string) {
   }, async () => ({
     content: [{ type: 'text' as const, text: JSON.stringify(await rpc(cle, 'connector_lister_parks')) }],
   }))
+
+  server.registerTool('lister_coachs', {
+    title: 'Lister les coachs',
+    description: 'Tous les coachs de wake camps enregistrés dans WakeRef : numéro, nom, Instagram. '
+      + 'Sert à retrouver les coachs cités ou identifiés dans une publication.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async () => texte(JSON.stringify(await rpc(cle, 'connector_lister_coachs'))))
+
+  server.registerTool('creer_brouillon', {
+    title: 'Créer un brouillon',
+    description: 'Crée une compétition ou un wake camp NON PUBLIÉ dans WakeRef et renvoie son lien d’édition. '
+      + 'À n’appeler qu’après avoir montré la fiche à l’utilisateur et reçu son accord explicite. '
+      + 'Ne rien inventer : omettre un champ inconnu.',
+    inputSchema: BROUILLON,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (brouillon) => {
+    try {
+      const { type, id } = await rpc(cle, 'connector_creer_brouillon', { brouillon }) as { type: string; id: number }
+      const chemin = type === 'camp' ? 'camps' : 'competitions'
+      return texte(`Brouillon créé, non publié : https://wakeref.app/admin/${chemin}/${id}/edit`)
+    } catch (e) {
+      if (e instanceof Refus) return texte(`Refusé, rien n'a été créé. ${e.message}`, true)
+      if (e instanceof CleRefusee) return texte("Clé refusée, rien n'a été créé.", true)
+      // Réponse perdue : la fiche a pu être écrite. Recommencer ferait un doublon.
+      console.error('creer_brouillon', e instanceof Error ? e.message : 'inconnue')
+      return texte("Réponse perdue : le brouillon a peut-être été créé. Ne pas recommencer sans que l'utilisateur ait vérifié la liste dans l'admin.", true)
+    }
+  })
 
   return server
 }

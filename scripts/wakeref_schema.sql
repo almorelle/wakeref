@@ -19,6 +19,14 @@ CREATE TABLE private.connector_keys (
                                      created_at timestamp with time zone NOT NULL DEFAULT now(),
                                      CONSTRAINT connector_keys_pkey PRIMARY KEY (id)
 );
+-- Fiches créées par le connecteur Claude ; sert aussi de compteur au plafond (migration 0044).
+CREATE TABLE private.connector_drafts (
+                                     id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+                                     kind text NOT NULL CHECK (kind = ANY (ARRAY['competition'::text, 'camp'::text])),
+                                     listing_id bigint NOT NULL,
+                                     created_at timestamp with time zone NOT NULL DEFAULT now(),
+                                     CONSTRAINT connector_drafts_pkey PRIMARY KEY (id)
+);
 CREATE TABLE public.categories (
                                    id integer NOT NULL DEFAULT nextval('categories_id_seq'::regclass),
                                    name text NOT NULL UNIQUE,

@@ -1,7 +1,8 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:@modelcontextprotocol/server@2.5.0": "2.5.0"
+    "npm:@modelcontextprotocol/server@2.5.0": "2.5.0",
+    "npm:zod@4.6.7": "4.6.7"
   },
   "npm": {
     "@modelcontextprotocol/core@2.5.0": {
