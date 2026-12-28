@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { useListingForm } from '../../hooks/useListingForm'
 import Icon from '../../components/Icon'
+import { FoldSection, LinkFields, Section } from './ListingFields'
 import ListingForm from './ListingForm'
 import VideoThumbField from './VideoThumbField'
 import styles from './CompetitionForm.module.css'
@@ -25,15 +26,12 @@ const CONFIG = {
   links: [
     { key: 'info_url',                label: 'Page d’infos',         ph: 'https://…' },
     { key: 'entry_url',               label: 'Inscription',          ph: 'https://…' },
-    { key: 'live_video_url',          label: 'Live vidéo',           ph: 'https://youtube.com/…' },
-    { key: 'live_scoring_url',        label: 'Live scoring',         ph: 'https://…' },
     { key: 'organiser_instagram_url', label: 'Instagram de l’orga',  ph: 'https://instagram.com/…' },
   ],
   copy: {
     titleNew: 'Nouvelle compétition',
     titleEdit: 'Modifier la compétition',
     namePlaceholder: 'ex. Coupe de la Ligue AURA',
-    whereTitle: 'Où et quoi',
     published: 'Publiée',
     cancelled: 'Annulée',
     nameMissing: 'Donne un nom à la compétition',
@@ -56,6 +54,12 @@ const CONFIG = {
   },
 }
 
+// À part des autres liens : ils n'existent qu'à l'approche de l'événement.
+const LIVE_LINKS = [
+  { key: 'live_video_url',   label: 'Live vidéo',   ph: 'https://youtube.com/…' },
+  { key: 'live_scoring_url', label: 'Live scoring', ph: 'https://…' },
+]
+
 // Le CHECK de `competition_videos` refuserait tout le lot, une fois la fiche déjà
 // enregistrée : on le dit avant.
 const lienInvalide = ({ url }) => {
@@ -74,16 +78,16 @@ export default function CompetitionForm() {
   const setVideo    = (i, key) => (e) =>
     setVideos(prev => prev.map((v, n) => (n === i ? { ...v, [key]: e.target.value } : v)))
 
-  const where = (
-    <>
-      <div className={styles.row}>
-        <div className="field">
-          <label htmlFor="c-affiliation">Affiliation</label>
-          <select id="c-affiliation" className="input" value={form.affiliation} onChange={set('affiliation')}>
-            <option value="independent">Indépendante</option>
-            <option value="federal">Fédérale</option>
-          </select>
-        </div>
+  const filled = LIVE_LINKS.filter(l => form[l.key]?.trim()).length + videos.filter(v => v.url.trim()).length
+
+  const about = (
+    <Section title="Affiliation et circuit">
+      <div className="field">
+        <label htmlFor="c-affiliation">Affiliation</label>
+        <select id="c-affiliation" className="input" value={form.affiliation} onChange={set('affiliation')}>
+          <option value="independent">Indépendante</option>
+          <option value="federal">Fédérale</option>
+        </select>
       </div>
       <div className={styles.row}>
         <div className="field">
@@ -97,40 +101,42 @@ export default function CompetitionForm() {
             onChange={set('tour_url')} placeholder="https://…" />
         </div>
       </div>
-    </>
+    </Section>
   )
 
   return (
-    <ListingForm state={state} config={CONFIG} where={where}
+    <ListingForm state={state} config={CONFIG} about={about}
       refus={videos.some(lienInvalide) ? 'Lien vidéo invalide (http(s) attendu, 500 caractères max).' : null}>
-      <p className={styles.groupTitle}>Vidéos</p>
-      {videos.map((v, i) => (
-        <div className={styles.video} key={v.id ?? v.uid}>
-          <div className={styles.row}>
-            <div className="field">
-              <label htmlFor={`c-vurl-${i}`}>Lien {i + 1}</label>
-              <input id={`c-vurl-${i}`} className="input" type="url" maxLength={500} value={v.url}
-                onChange={setVideo(i, 'url')} placeholder="https://youtube.com/… ou instagram.com/…" />
-            </div>
-            <div className="field">
-              <label htmlFor={`c-vtitle-${i}`}>Titre (optionnel)</label>
-              <div className={styles.videoRow}>
-                <input id={`c-vtitle-${i}`} className="input" maxLength={160} value={v.title || ''}
-                  onChange={setVideo(i, 'title')} placeholder="ex. Finale open" />
-                <button type="button" className="btn btn-ghost btn-sm btn-icon" title="Retirer"
-                  aria-label={`Retirer la vidéo ${i + 1}`} style={{ color: 'var(--c-danger)' }}
-                  onClick={() => removeVideo(i)}>
-                  <Icon name="trash" />
-                </button>
+      <FoldSection title="Live et vidéos" filled={filled}>
+        <LinkFields links={LIVE_LINKS} form={form} set={set} />
+        {videos.map((v, i) => (
+          <div className={styles.video} key={v.id ?? v.uid}>
+            <div className={styles.row}>
+              <div className="field">
+                <label htmlFor={`c-vurl-${i}`}>Lien {i + 1}</label>
+                <input id={`c-vurl-${i}`} className="input" type="url" maxLength={500} value={v.url}
+                  onChange={setVideo(i, 'url')} placeholder="https://youtube.com/… ou instagram.com/…" />
+              </div>
+              <div className="field">
+                <label htmlFor={`c-vtitle-${i}`}>Titre (optionnel)</label>
+                <div className={styles.videoRow}>
+                  <input id={`c-vtitle-${i}`} className="input" maxLength={160} value={v.title || ''}
+                    onChange={setVideo(i, 'title')} placeholder="ex. Finale open" />
+                  <button type="button" className="btn btn-ghost btn-sm btn-icon" title="Retirer"
+                    aria-label={`Retirer la vidéo ${i + 1}`} style={{ color: 'var(--c-danger)' }}
+                    onClick={() => removeVideo(i)}>
+                    <Icon name="trash" />
+                  </button>
+                </div>
               </div>
             </div>
+            <VideoThumbField url={v.url} />
           </div>
-          <VideoThumbField url={v.url} />
-        </div>
-      ))}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={addVideo}>
-        <Icon name="plus" /> Ajouter un lien vidéo
-      </button>
+        ))}
+        <button type="button" className={`btn btn-ghost btn-sm ${styles.inlineBtn}`} onClick={addVideo}>
+          <Icon name="plus" /> Ajouter un lien vidéo
+        </button>
+      </FoldSection>
     </ListingForm>
   )
 }

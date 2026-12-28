@@ -1,12 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { MAX_IMAGE_MB, refusSiTropLourd } from '../../lib/uploadLimits'
 import { parkErreur, parkRefus } from '../../lib/parks'
 import Icon from '../../components/Icon'
-import RemoteLogo from '../../components/RemoteLogo'
+import { ImageField } from './ListingFields'
 import styles from './CompetitionForm.module.css'
-import entityStyles from './Entities.module.css'
 
 export default function ParkForm() {
   const { id } = useParams()
@@ -20,7 +18,7 @@ export default function ParkForm() {
   const [url, setUrl] = useState('')
   const [logo, setLogo] = useState(null)     // chemin conservé (null = retiré)
   const [stored, setStored] = useState(null) // chemin en base, pour l'orphelin
-  const [picked, setPicked] = useState(null) // { file, url }
+  const [picked, setPicked] = useState(null) // fichier choisi
 
   useEffect(() => {
     if (!isEdit) return
@@ -39,20 +37,6 @@ export default function ParkForm() {
     return () => { cancelled = true }
   }, [id, isEdit])
 
-  // L'URL d'aperçu retient l'image en mémoire tant qu'on ne la libère pas.
-  useEffect(() => () => { if (picked) URL.revokeObjectURL(picked.url) }, [picked])
-
-  // Déposé tel quel, pas réduit comme une photo de coach : `compressImage`
-  // réencode en JPEG et poserait un fond blanc sous un logo transparent.
-  const pick = (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = '' // re-choisir le même fichier doit redéclencher onChange
-    if (!file) return
-    const refus = refusSiTropLourd(file, MAX_IMAGE_MB)
-    if (refus) { toast(refus, 'error'); return }
-    setPicked({ file, url: URL.createObjectURL(file) })
-  }
-
   const save = async (e) => {
     e.preventDefault()
     const row = { name: name.trim(), url: url.trim() || null, logo_path: logo }
@@ -61,10 +45,10 @@ export default function ParkForm() {
     setSaving(true)
 
     if (picked) {
-      const ext = (picked.file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin'
+      const ext = (picked.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin'
       row.logo_path = `parks/${crypto.randomUUID()}.${ext}`
       const { error: upErr } = await supabase.storage.from('videos')
-        .upload(row.logo_path, picked.file, { contentType: picked.file.type || undefined, upsert: false })
+        .upload(row.logo_path, picked, { contentType: picked.type || undefined, upsert: false })
       if (upErr) { toast('Erreur upload : ' + upErr.message, 'error'); setSaving(false); return }
     }
 
@@ -114,22 +98,11 @@ export default function ParkForm() {
           <input id="park-url" className="input" type="url" maxLength={500} value={url}
             onChange={e => setUrl(e.target.value)} placeholder="https://…" />
         </div>
-        <div className="field">
-          <label htmlFor="park-logo">Logo</label>
-          {picked
-            ? <img src={picked.url} alt="Aperçu du nouveau logo" className={entityStyles.logoPreview} />
-            : <RemoteLogo path={logo} imgClassName={entityStyles.logoPreview} eager />}
-          <input id="park-logo" className="input" type="file" accept="image/*" onChange={pick} />
-          <p className={styles.fileInfo}>
-            Sert de repère dans le fil quand l’événement n’a pas son propre logo.
-          </p>
-          {(picked || logo) && (
-            <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }}
-              onClick={() => (picked ? setPicked(null) : setLogo(null))}>
-              {picked ? 'Annuler ce choix' : 'Retirer le logo'}
-            </button>
-          )}
-        </div>
+        {/* Déposé tel quel, pas réduit comme une photo de coach : `compressImage`
+            réencode en JPEG et poserait un fond blanc sous un logo transparent. */}
+        <ImageField label="Logo" toast={toast}
+          hint="Sert de repère dans le fil quand l’événement n’a pas son propre logo."
+          path={logo} file={picked} onFile={setPicked} onRemove={() => setLogo(null)} />
 
         <div className={styles.actions}>
           <button className="btn btn-primary" type="submit" disabled={saving}>

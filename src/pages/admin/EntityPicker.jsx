@@ -69,6 +69,8 @@ export default function EntityPicker({
 
   return (
     <div>
+      {/* La recherche, et son libellé avec elle, disparaît une fois la fiche choisie. */}
+      {single && value.length > 0 && <p className={styles.pickedLabel}>{labels.search}</p>}
       {value.length > 0 && (
         <ul className={styles.picked}>
           {value.map(c => (
@@ -94,7 +96,7 @@ export default function EntityPicker({
       {failed && <p>{labels.failed}</p>}
 
       {!failed && !draft && !(single && value.length > 0) && (
-        <div className="field" style={{ marginTop: 14 }}>
+        <div className="field" style={value.length > 0 ? { marginTop: 14 } : undefined}>
           <label htmlFor={`${table}-search`}>{labels.search}</label>
           <input id={`${table}-search`} className="input" autoComplete="off" maxLength={160} value={query}
             disabled={!all} placeholder={labels.placeholder}

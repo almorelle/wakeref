@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { compressImage } from '../../lib/compressImage'
-import { MAX_IMAGE_MB, refusSiTropLourd } from '../../lib/uploadLimits'
 import { coachErreur, coachRefus } from '../../lib/coaches'
 import Icon from '../../components/Icon'
-import CoachAvatar from '../../components/CoachAvatar'
+import { ImageField } from './ListingFields'
 import styles from './CompetitionForm.module.css'
-import coachStyles from './Entities.module.css'
+
+const reduire = (file) => compressImage(file, { maxSide: 800 })
 
 export default function CoachForm() {
   const { id } = useParams()
@@ -21,7 +21,7 @@ export default function CoachForm() {
   const [instagram, setInstagram] = useState('')
   const [photo, setPhoto] = useState(null)   // chemin conservé (null = retirée)
   const [stored, setStored] = useState(null) // chemin en base, pour l'orphelin
-  const [picked, setPicked] = useState(null) // { blob, url } : image déjà réduite
+  const [picked, setPicked] = useState(null) // image choisie, déjà réduite
 
   useEffect(() => {
     if (!isEdit) return
@@ -40,24 +40,6 @@ export default function CoachForm() {
     return () => { cancelled = true }
   }, [id, isEdit])
 
-  // L'URL d'aperçu retient l'image en mémoire tant qu'on ne la libère pas.
-  useEffect(() => () => { if (picked) URL.revokeObjectURL(picked.url) }, [picked])
-
-  const pick = async (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = '' // re-choisir le même fichier doit redéclencher onChange
-    if (!file) return
-    try {
-      // Réduite dès le choix : l'aperçu montre l'image qui sera déposée.
-      const blob = await compressImage(file, { maxSide: 800 })
-      const refus = refusSiTropLourd(blob, MAX_IMAGE_MB)
-      if (refus) { toast(refus, 'error'); return }
-      setPicked({ blob, url: URL.createObjectURL(blob) })
-    } catch {
-      toast('Image illisible par le navigateur (essaie un JPEG ou un PNG).', 'error')
-    }
-  }
-
   const save = async (e) => {
     e.preventDefault()
     const row = { name: name.trim(), instagram_url: instagram.trim() || null, photo_path: photo }
@@ -68,7 +50,7 @@ export default function CoachForm() {
     if (picked) {
       row.photo_path = `coachs/${crypto.randomUUID()}.jpg`
       const { error: upErr } = await supabase.storage.from('videos')
-        .upload(row.photo_path, picked.blob, { contentType: 'image/jpeg', upsert: false })
+        .upload(row.photo_path, picked, { contentType: 'image/jpeg', upsert: false })
       if (upErr) { toast('Erreur upload : ' + upErr.message, 'error'); setSaving(false); return }
     }
 
@@ -119,23 +101,9 @@ export default function CoachForm() {
             onChange={e => setInstagram(e.target.value)} placeholder="https://instagram.com/…" />
         </div>
 
-        <div className="field">
-          <label htmlFor="coach-photo">Photo</label>
-          {picked
-            ? <img src={picked.url} alt="Aperçu de la nouvelle photo" className={coachStyles.portrait}
-                style={{ aspectRatio: 1, objectFit: 'cover', objectPosition: '50% 25%' }} />
-            : <CoachAvatar coach={{ name, photo_path: photo }} className={coachStyles.portrait} eager />}
-          <input id="coach-photo" className="input" type="file" accept="image/*" onChange={pick} />
-          <p className={styles.fileInfo}>
-            Affichée en carré, réduite automatiquement. À publier avec l’accord de la personne.
-          </p>
-          {(picked || photo) && (
-            <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }}
-              onClick={() => (picked ? setPicked(null) : setPhoto(null))}>
-              {picked ? 'Annuler ce choix' : 'Retirer la photo'}
-            </button>
-          )}
-        </div>
+        <ImageField label="Photo" square toast={toast} prepare={reduire}
+          hint="Affichée en carré, réduite automatiquement. À publier avec l’accord de la personne. Sans photo, le site montre ses initiales."
+          path={photo} file={picked} onFile={setPicked} onRemove={() => setPhoto(null)} />
 
         <div className={styles.actions}>
           <button className="btn btn-primary" type="submit" disabled={saving}>

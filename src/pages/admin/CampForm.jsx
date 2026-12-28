@@ -3,8 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { coachesOf } from '../../lib/coaches'
 import { useListingForm } from '../../hooks/useListingForm'
 import CoachPicker from './CoachPicker'
+import { Section } from './ListingFields'
 import ListingForm from './ListingForm'
-import styles from './CompetitionForm.module.css'
 
 // Enveloppe : champs communs et enregistrement vivent dans `ListingForm` et
 // `useListingForm`, partagés avec les compétitions. Propre aux camps : les coachs.
@@ -26,7 +26,6 @@ const CONFIG = {
     titleNew: 'Nouveau camp',
     titleEdit: 'Modifier le camp',
     namePlaceholder: 'ex. Camp perfectionnement Sévrier',
-    whereTitle: 'Où',
     published: 'Publié',
     cancelled: 'Annulé',
     nameMissing: 'Donne un nom au camp',
@@ -50,9 +49,12 @@ export default function CampForm() {
 
   return (
     <ListingForm state={state} config={CONFIG}
-      refus={coachPending ? 'Un coach est en cours de saisie : ajoute-le ou efface-le.' : null}>
-      <p className={styles.groupTitle}>Coachs</p>
-      <CoachPicker value={state.items} onChange={state.setItems} onPending={setCoachPending} toast={state.toast} />
-    </ListingForm>
+      refus={coachPending ? 'Un coach est en cours de saisie : ajoute-le ou efface-le.' : null}
+      about={
+        <Section title="Coachs">
+          <CoachPicker value={state.items} onChange={state.setItems} onPending={setCoachPending} toast={state.toast} />
+        </Section>
+      }
+    />
   )
 }

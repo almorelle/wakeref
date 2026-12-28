@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { externalUrl } from '../../lib/url'
 import Icon from '../../components/Icon'
+import { ImageField, LinkFields, Section } from './ListingFields'
 import ParkPicker from './ParkPicker'
 import styles from './CompetitionForm.module.css'
 
@@ -11,9 +12,9 @@ const IMAGES = [
 
 // Rendu commun des formulaires compétition et camp ; l'état vient de
 // `useListingForm`. Ce qui n'existe que d'un côté passe par les deux
-// emplacements, jamais par un `if (camp)` ici : `where` (sous le park) et
-// `children` (entre les liens et les images).
-export default function ListingForm({ state, config, refus, where, children }) {
+// emplacements, jamais par un `if (camp)` ici : `about` (après l'essentiel) et
+// `children` (en fin de formulaire).
+export default function ListingForm({ state, config, refus, about, children }) {
   const { listPath, copy, links } = config
   const {
     isEdit, submission, loading, saving, toast, unreadable,
@@ -21,6 +22,7 @@ export default function ListingForm({ state, config, refus, where, children }) {
     images, setImages, files, setFiles, save,
   } = state
   const navigate = useNavigate()
+  const yearOnly = form.date_precision === 'year'
 
   if (loading) return <span className="spinner" />
 
@@ -57,90 +59,79 @@ export default function ListingForm({ state, config, refus, where, children }) {
         </p>
       )}
 
-      <form onSubmit={e => save(e, refus)} className={styles.form}>
-        <div className="field">
-          <label htmlFor="c-name">Nom *</label>
-          <input id="c-name" className="input" required maxLength={160} value={form.name}
-            onChange={set('name')} placeholder={copy.namePlaceholder} />
-        </div>
-
-        <p className={styles.groupTitle}>Quand</p>
-        <div className="field">
-          <label htmlFor="c-precision">Précision de la date</label>
-          <select id="c-precision" className="input" value={form.date_precision} onChange={set('date_precision')}>
-            <option value="day">Dates connues</option>
-            <option value="year">Année seule (dates pas encore annoncées)</option>
-          </select>
-        </div>
-        {form.date_precision === 'year' ? (
+      <form onSubmit={e => save(e, refus)} className={`${styles.form} ${styles.sections}`}>
+        <Section title="L’essentiel">
           <div className="field">
-            <label htmlFor="c-year">Année *</label>
-            <input id="c-year" className="input" type="number" required min="2000" max="2100"
-              value={year} onChange={e => setYear(e.target.value)} placeholder="2027" />
+            <label htmlFor="c-name">Nom *</label>
+            <input id="c-name" className="input" required maxLength={160} value={form.name}
+              onChange={set('name')} placeholder={copy.namePlaceholder} />
           </div>
-        ) : (
+
+          {yearOnly ? (
+            <div className="field">
+              <label htmlFor="c-year">Année *</label>
+              <input id="c-year" className="input" type="number" required min="2000" max="2100"
+                value={year} onChange={e => setYear(e.target.value)} placeholder="2027" />
+            </div>
+          ) : (
+            <div className={styles.row}>
+              <div className="field">
+                <label htmlFor="c-start">Début *</label>
+                <input id="c-start" className="input" type="date" required value={form.date_start} onChange={set('date_start')} />
+              </div>
+              <div className="field">
+                <label htmlFor="c-end">Fin (vide si un seul jour)</label>
+                <input id="c-end" className="input" type="date" value={form.date_end || ''}
+                  min={form.date_start || undefined} onChange={set('date_end')} />
+              </div>
+            </div>
+          )}
+          <label className={styles.publishLabel}>
+            <input type="checkbox" checked={yearOnly}
+              onChange={e => set('date_precision')({ target: { value: e.target.checked ? 'year' : 'day' } })} />
+            Seule l’année est connue
+          </label>
+
+          <ParkPicker value={park} onChange={setPark} onPending={setParkPending} toast={toast} />
+        </Section>
+
+        {about}
+
+        <Section title="Images">
           <div className={styles.row}>
-            <div className="field">
-              <label htmlFor="c-start">Début *</label>
-              <input id="c-start" className="input" type="date" required value={form.date_start} onChange={set('date_start')} />
-            </div>
-            <div className="field">
-              <label htmlFor="c-end">Fin (vide si un seul jour)</label>
-              <input id="c-end" className="input" type="date" value={form.date_end || ''}
-                min={form.date_start || undefined} onChange={set('date_end')} />
-            </div>
+            {IMAGES.map(img => (
+              <ImageField key={img.key} label={img.label} hint={img.hint} toast={toast}
+                path={images[img.key]} file={files[img.key]}
+                onFile={file => setFiles(prev => ({ ...prev, [img.key]: file }))}
+                onRemove={() => setImages(prev => ({ ...prev, [img.key]: null }))} />
+            ))}
           </div>
-        )}
+        </Section>
 
-        <p className={styles.groupTitle}>{copy.whereTitle}</p>
-        <ParkPicker value={park} onChange={setPark} onPending={setParkPending} toast={toast} />
-        {where}
-
-        <p className={styles.groupTitle}>Liens</p>
-        <div className={styles.links}>
-          {links.map(l => (
-            <div className="field" key={l.key}>
-              <label htmlFor={`c-${l.key}`}>{l.label}</label>
-              <input id={`c-${l.key}`} className="input" type="url" maxLength={500} value={form[l.key] || ''}
-                onChange={set(l.key)} placeholder={l.ph} />
-            </div>
-          ))}
-        </div>
+        <Section title="Liens">
+          <LinkFields links={links} form={form} set={set} />
+        </Section>
 
         {children}
 
-        <p className={styles.groupTitle}>Images</p>
-        <div className={styles.row}>
-          {IMAGES.map(img => (
-            <div className="field" key={img.key}>
-              <label htmlFor={`c-${img.key}`}>{img.label}</label>
-              <input id={`c-${img.key}`} className="input" type="file" accept="image/*"
-                onChange={e => setFiles(prev => ({ ...prev, [img.key]: e.target.files?.[0] || null }))} />
-              <p className={styles.fileInfo}>{img.hint}</p>
-              {images[img.key] && !files[img.key] && (
-                <p className={styles.fileInfo}>
-                  Actuel : {images[img.key].split('/').pop()}{' '}
-                  <button type="button" className="btn btn-ghost btn-sm"
-                    onClick={() => setImages(prev => ({ ...prev, [img.key]: null }))}>
-                    Retirer
-                  </button>
-                </p>
-              )}
-              {files[img.key] && <p className={styles.fileInfo}>Remplacera l’image actuelle à l’enregistrement.</p>}
-            </div>
-          ))}
-        </div>
-
-        <div className={styles.actions}>
-          <label className={styles.publishLabel}>
-            <input type="checkbox" checked={form.published} onChange={set('published')} /> {copy.published}
-          </label>
-          <label className={styles.publishLabel}>
-            <input type="checkbox" checked={form.cancelled} onChange={set('cancelled')} /> {copy.cancelled}
-          </label>
-          <button className="btn btn-primary" type="submit" disabled={saving}>
-            {saving ? 'Enregistrement…' : (isEdit ? 'Enregistrer' : 'Créer')}
-          </button>
+        <div className={styles.bar}>
+          <div className={styles.barInner}>
+            <span className={styles.barName}>{form.name.trim() || copy.titleNew}</span>
+            <label className={styles.publishLabel}>
+              <input type="checkbox" checked={form.published} onChange={set('published')} /> {copy.published}
+            </label>
+            {/* Une fiche qu'on crée n'a pas encore pu être annulée. */}
+            {isEdit && (
+              <label className={styles.publishLabel}>
+                <input type="checkbox" checked={form.cancelled} onChange={set('cancelled')} /> {copy.cancelled}
+              </label>
+            )}
+            <button className={`btn btn-primary ${styles.barSubmit}`} type="submit" disabled={saving}>
+              {saving ? 'Enregistrement…'
+                : isEdit ? 'Enregistrer'
+                : form.published ? 'Créer et publier' : 'Créer le brouillon'}
+            </button>
+          </div>
         </div>
       </form>
     </div>

@@ -1,11 +1,13 @@
 .layout {
+  /* Lue aussi par la barre fixe des formulaires d'agenda. */
+  --admin-side: 232px;
   display: flex;
   min-height: 100dvh;
 }
 
 /* ── Colonne de navigation : une chemise en marge du dossier ── */
 .sidebar {
-  width: 232px;
+  width: var(--admin-side);
   flex-shrink: 0;
   background: none;
   border-right: 1px dotted var(--c-rule);
@@ -104,6 +106,7 @@
 .drawer { display: none; }
 
 @media (max-width: 700px) {
+  .layout { --admin-side: 0px; }
   .sidebar { display: none; }
   .main { padding: 1rem; padding-top: calc(1rem + 52px); }
 
