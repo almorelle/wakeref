@@ -2,7 +2,7 @@
 //
 // Ce n'est qu'un traducteur entre Claude et la base : la clé reçue est transmise
 // telle quelle, et c'est la base qui la vérifie et borne ce qu'elle permet
-// (migrations 0043 et 0044). Donc ici : clé PUBLIQUE seulement, jamais la clé secrète ni
+// (migrations 0043 à 0045). Donc ici : clé PUBLIQUE seulement, jamais la clé secrète ni
 // `service_role`, qui contourneraient ces contrôles.
 //
 // Se déploie avec `--no-verify-jwt` : la clé du connecteur n'est pas un JWT.
@@ -71,8 +71,8 @@ const BROUILLON = z.strictObject({
   date_debut: z.string().optional().describe('AAAA-MM-JJ. Seulement si le jour exact est connu'),
   date_fin: z.string().optional().describe('AAAA-MM-JJ. Omettre pour un seul jour'),
   annee: z.number().int().optional().describe('À la place des dates, quand seule l’année est sûre'),
-  park_id: z.number().int().optional().describe('Numéro venant de lister_parks. Omettre si inconnu'),
-  coach_ids: z.array(z.number().int()).max(20).optional().describe('Camps seulement. Numéros venant de lister_coachs, dans l’ordre d’affichage'),
+  park_id: z.number().int().optional().describe('Numéro venant de lister_parks ou de creer_fiche. Omettre si inconnu'),
+  coach_ids: z.array(z.number().int()).max(20).optional().describe('Camps seulement. Numéros venant de lister_coachs ou de creer_fiche, dans l’ordre d’affichage'),
   affiliation: z.enum(['independent', 'federal']).optional().describe('Compétitions seulement. federal = organisée par une fédération'),
   tour_name: z.string().max(160).optional().describe('Compétitions seulement. Nom du circuit, orthographe identique aux autres étapes'),
   tour_url: lien('Compétitions seulement. Site du circuit'),
@@ -83,10 +83,16 @@ const BROUILLON = z.strictObject({
   live_scoring_url: lien('Compétitions seulement. Live scoring'),
 })
 
+const FICHE = z.strictObject({
+  type: z.enum(['park', 'coach']),
+  nom: z.string().min(1).max(160).describe('Nom du park, ou prénom et nom du coach, tel que sur la source'),
+  lien: lien('Park : site ou Instagram. Coach : profil Instagram. Omettre si inconnu'),
+})
+
 const texte = (t: string, isError = false) => ({ content: [{ type: 'text' as const, text: t }], isError })
 
 function serveur(cle: string) {
-  const server = new McpServer({ name: 'wakeref', version: '0.2.0' })
+  const server = new McpServer({ name: 'wakeref', version: '0.3.0' })
 
   server.registerTool('lister_parks', {
     title: 'Lister les parks',
@@ -103,6 +109,27 @@ function serveur(cle: string) {
       + 'Sert à retrouver les coachs cités ou identifiés dans une publication.',
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, async () => texte(JSON.stringify(await rpc(cle, 'connector_lister_coachs'))))
+
+  server.registerTool('creer_fiche', {
+    title: 'Créer un park ou un coach',
+    description: 'Crée la fiche d’un park ou d’un coach absent de WakeRef et renvoie son numéro, à donner ensuite à creer_brouillon. '
+      + 'À n’appeler qu’après avoir cherché dans lister_parks ou lister_coachs, montré la fiche à l’utilisateur et reçu son accord explicite. '
+      + 'Ne rien inventer : omettre un lien inconnu.',
+    inputSchema: FICHE,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (fiche) => {
+    try {
+      const { type, id, nom } = await rpc(cle, 'connector_creer_fiche', { fiche }) as { type: string; id: number; nom: string }
+      const chemin = type === 'coach' ? 'coachs' : 'parks'
+      return texte(`Fiche ${type} créée : n° ${id} (${nom}). https://wakeref.app/admin/${chemin}/${id}/edit`)
+    } catch (e) {
+      if (e instanceof Refus) return texte(`Refusé, rien n'a été créé. ${e.message}`, true)
+      if (e instanceof CleRefusee) return texte("Clé refusée, rien n'a été créé.", true)
+      // Contrairement à un brouillon, la fiche se retrouve par lister_*.
+      console.error('creer_fiche', e instanceof Error ? e.message : 'inconnue')
+      return texte('Réponse perdue : la fiche a peut-être été créée. Vérifier avec lister_parks ou lister_coachs avant de recommencer.', true)
+    }
+  })
 
   server.registerTool('creer_brouillon', {
     title: 'Créer un brouillon',

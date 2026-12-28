@@ -23,7 +23,8 @@ Relever ce qui est écrit : nom, dates, lieu, organisateur, liens, comptes @ cit
 - **Date floue** (« mi-juillet ») : demander les jours exacts, ou proposer l'année seule (`annee`).
 - **Park** : appeler `lister_parks` et rapprocher malgré les fautes, tirets et abréviations (« hipnotics » = « Hip-Notics »). Le lien ou l'Instagram compte plus que le nom.
 - **Coachs** (camps) : appeler `lister_coachs`, même méthode, dans l'ordre de la source.
-- Deux fiches possibles : demander. Aucune : laisser vide et le signaler, l'utilisateur la créera dans l'admin.
+- Deux fiches possibles : demander. Un nom proche n'est pas une absence : proposer la fiche existante.
+- Aucune fiche : proposer de la créer, avec le nom et le lien lus sur la source (park : site ou Instagram ; coach : profil Instagram). Un @ seul ne donne pas le nom : le demander.
 - **Affiliation** (compétitions) : `federal` seulement si une fédération organise ; sinon `independent`.
 - **Circuit** : `tour_name` doit s'écrire exactement comme pour les autres étapes. Le faire confirmer.
 - **Liens** : la publication ou le site va dans `info_url`, l'inscription dans `entry_url`. Un @ organisateur devient `https://www.instagram.com/<compte>/`. Ne pas deviner une adresse.
@@ -34,22 +35,24 @@ Présenter une fiche courte, sans créer quoi que ce soit :
 
 > **Compétition** — Hip-Notics Contest
 > - **Dates** : 12 et 13 juin 2027 (année déduite)
-> - **Park** : « hipnotics » → Hip-Notics
+> - **Park** : « hipnotics » → Hip-Notics (ou « **à créer** : nom, lien » si aucune fiche)
 > - **Instagram de l'orga** : …
 > - **À vérifier** : …
 > - **Manquant** : lien d'inscription
 >
-> Je crée le brouillon ?
+> Je crée le brouillon ? (ou « le park et le brouillon »)
 
 Toujours montrer les rapprochements (texte lu → fiche choisie) et ce qui est déduit.
 
-**N'appeler `creer_brouillon` qu'après un oui explicite sur cette fiche**, même si le premier message disait « ajoute ». Si l'utilisateur corrige, montrer la version corrigée.
+**N'appeler `creer_fiche` et `creer_brouillon` qu'après un oui explicite sur cette fiche**, parks et coachs à créer compris, même si le premier message disait « ajoute ». Si l'utilisateur corrige, montrer la version corrigée.
 
 ## 4. Créer
 
-- Un seul appel par événement. Donner ensuite le lien d'édition, et rappeler d'ajouter l'affiche et de publier.
+- D'abord `creer_fiche` pour chaque park ou coach validé, puis `creer_brouillon` avec les numéros reçus. Sans coach ou park manquant, passer directement au brouillon.
+- « Fiche déjà existante » : la montrer et demander si c'est la bonne avant d'utiliser son numéro.
+- Un seul `creer_brouillon` par événement. Donner ensuite le lien d'édition, et rappeler d'ajouter l'affiche (et le logo ou la photo des fiches créées) puis de publier.
 - Refus : expliquer et corriger avec l'utilisateur.
-- « Réponse perdue » : ne pas recommencer, faire vérifier la liste dans l'admin.
+- « Réponse perdue » sur un brouillon : ne pas recommencer, faire vérifier la liste dans l'admin. Sur un park ou un coach : relire `lister_parks` ou `lister_coachs`.
 - Connecteur absent ou en panne : donner la fiche en texte, à recopier dans l'admin.
 
-Claude ne peut ni modifier, ni supprimer, ni publier une fiche, ni créer un park ou un coach : cela se fait dans l'admin.
+Claude ne peut ni modifier, ni supprimer, ni publier une fiche, ni ajouter une image : cela se fait dans l'admin.
