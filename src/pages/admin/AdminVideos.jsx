@@ -44,13 +44,15 @@ export default function AdminVideos() {
   const figureInputRef = useRef(null)
   const activeOptionRef = useRef(null)
 
+  // Préremplie depuis « À traiter » (`newVideoPath` dans AdminTodo). Valeurs
+  // initiales seulement : le reset après ajout ne doit pas les ramener.
   const [form, setForm] = useState({
     figure_id: prefigureId || '',
-    title: '',
-    source_url: '',
-    creator_name: '',
-    creator_url: '',
-    caption: '',
+    title: searchParams.get('titre') || '',
+    source_url: searchParams.get('lien') || '',
+    creator_name: searchParams.get('auteur') || '',
+    creator_url: searchParams.get('profil') || '',
+    caption: searchParams.get('legende') || '',
     sport: '',             // '' = hérite du sport de la figure
     performer_gender: '',   // curation interne (jamais public)
   })

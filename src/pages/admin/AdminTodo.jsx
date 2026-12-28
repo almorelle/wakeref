@@ -137,14 +137,60 @@ function TakedownsPanel() {
   )
 }
 
+/* Boutons communs aux propositions (vidéos, compétitions, camps). Ajouter est
+   l'action utile : la proposition n'est qu'un signalement, elle ne devient
+   jamais une fiche toute seule. `doneStatus` : « traitée » s'écrit `approved`
+   pour les vidéos, `handled` ailleurs (CHECK en base). */
+function SubmissionActions({ queue, row, addLabel, addTo, doneStatus = 'handled' }) {
+  const { toast } = useOutletContext()
+  const navigate = useNavigate()
+
+  const setStatus = async (status) => {
+    if (!await queue.update(row.id, { status })) { toast('Échec de la mise à jour.', 'error'); return }
+    toast({ [doneStatus]: 'Proposition classée traitée.', rejected: 'Proposition écartée.',
+            pending: 'Proposition remise à traiter.' }[status], 'success')
+  }
+
+  // Classée AVANT la navigation : sinon la proposition reste « à traiter » et la
+  // même fiche se recrée au passage suivant. Réversible par « Rouvrir ».
+  const add = async () => {
+    if (row.status === 'pending') await setStatus(doneStatus)
+    navigate(addTo)
+  }
+
+  return (
+    <div className={styles.actions}>
+      <button className="btn btn-primary btn-sm" onClick={add}>
+        <Icon name="plus" /> {addLabel}
+      </button>
+      {row.status === 'pending' ? (
+        <>
+          <button className="btn btn-ghost btn-sm" onClick={() => setStatus(doneStatus)}>
+            <Icon name="check" /> Traitée
+          </button>
+          <button className="btn btn-ghost btn-sm" style={{ color: 'var(--c-danger)' }}
+            onClick={() => setStatus('rejected')}>
+            <Icon name="x" /> Écarter
+          </button>
+        </>
+      ) : (
+        <button className="btn btn-ghost btn-sm" onClick={() => setStatus('pending')}>
+          <Icon name="arrow-left" /> Rouvrir
+        </button>
+      )}
+    </div>
+  )
+}
+
+// Paramètres lus par `AdminVideos` ; les champs vides ne voyagent pas.
+const newVideoPath = (s) => '/admin/videos?' + new URLSearchParams(
+  Object.entries({
+    figure: s.figure_id, lien: s.source_url, titre: s.title,
+    auteur: s.creator_name, profil: s.creator_url, legende: s.caption,
+  }).filter(([, v]) => v))
+
 function VideosPanel() {
   const queue = useQueue('video_submissions', '*, figures(name, slug)', 'submitted_at')
-  const { toast } = useOutletContext()
-
-  const review = async (sub, status) => {
-    if (!await queue.update(sub.id, { status })) { toast('Échec de la mise à jour.', 'error'); return }
-    toast(status === 'approved' ? 'Soumission approuvée.' : 'Soumission rejetée.', 'success')
-  }
 
   return (
     <QueuePanel
@@ -166,17 +212,11 @@ function VideosPanel() {
             {s.caption && <p className={styles.quote}>&quot;{s.caption}&quot;</p>}
             <span className={styles.detail}>
               {formatDate(s.submitted_at)}
-              {!pending && <> · <span className={styles.status}>{s.status === 'approved' ? 'Approuvée' : 'Rejetée'}</span></>}
+              {!pending && <> · <span className={styles.status}>{s.status === 'approved' ? 'Traitée' : 'Écartée'}</span></>}
             </span>
           </div>
-          {pending && (
-            <div className={styles.actions}>
-              <button className="btn btn-ghost btn-sm" onClick={() => review(s, 'rejected')}>Rejeter</button>
-              <button className="btn btn-primary btn-sm" onClick={() => review(s, 'approved')}>
-                <Icon name="check" /> Approuver
-              </button>
-            </div>
-          )}
+          <SubmissionActions queue={queue} row={s} doneStatus="approved"
+            addLabel="Ajouter la vidéo" addTo={newVideoPath(s)} />
         </>
       )}
     />
@@ -187,23 +227,10 @@ function VideosPanel() {
    de création (pré-rempli par « Créer la fiche ») diffèrent. */
 function ListingPanel({ table, newPath, ...panel }) {
   const queue = useQueue(table, 'id, name, date_text, url, status, created_at', 'created_at')
-  const { toast } = useOutletContext()
-  const navigate = useNavigate()
 
-  const setStatus = async (row, status) => {
-    if (!await queue.update(row.id, { status })) { toast('Échec de la mise à jour.', 'error'); return }
-    toast({ handled: 'Proposition classée traitée.', rejected: 'Proposition écartée.',
-            pending: 'Proposition remise à traiter.' }[status], 'success')
-  }
-
-  // Classée AVANT la navigation : sinon la proposition reste « à traiter » et la
-  // même fiche se recrée au passage suivant. Réversible par « Rouvrir ».
-  const createListing = async (row) => {
-    if (row.status === 'pending') await setStatus(row, 'handled')
-    navigate(`${newPath}?` + new URLSearchParams({
-      nom: row.name, quand: row.date_text, ...(row.url ? { lien: row.url } : {}),
-    }))
-  }
+  const createPath = (row) => `${newPath}?` + new URLSearchParams({
+    nom: row.name, quand: row.date_text, ...(row.url ? { lien: row.url } : {}),
+  })
 
   return (
     <QueuePanel
@@ -218,28 +245,8 @@ function ListingPanel({ table, newPath, ...panel }) {
             </span>
             {r.url && <OutLink href={r.url} />}
           </div>
-          <div className={styles.actions}>
-            {/* Créer la fiche est l'action utile : la proposition n'est qu'un
-                signalement, elle ne devient jamais une fiche toute seule. */}
-            <button className="btn btn-primary btn-sm" onClick={() => createListing(r)}>
-              <Icon name="plus" /> Créer la fiche
-            </button>
-            {pending ? (
-              <>
-                <button className="btn btn-ghost btn-sm" onClick={() => setStatus(r, 'handled')}>
-                  <Icon name="check" /> Traitée
-                </button>
-                <button className="btn btn-ghost btn-sm" style={{ color: 'var(--c-danger)' }}
-                  onClick={() => setStatus(r, 'rejected')}>
-                  <Icon name="x" /> Écarter
-                </button>
-              </>
-            ) : (
-              <button className="btn btn-ghost btn-sm" onClick={() => setStatus(r, 'pending')}>
-                <Icon name="arrow-left" /> Rouvrir
-              </button>
-            )}
-          </div>
+          <SubmissionActions queue={queue} row={r}
+            addLabel="Créer la fiche" addTo={createPath(r)} />
         </>
       )}
     />
