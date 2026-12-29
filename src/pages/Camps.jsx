@@ -80,6 +80,9 @@ export default function Camps({ international = false }) {
           toPath={campPath}
           suggestTo={CAMPS_PROPOSE_PATH}
           parkInName
+          // Peu d'organisateurs, beaucoup de parks : le logo du park distingue mieux les
+          // lignes. L'inverse du calendrier principal, presque tout à Hip-Notics.
+          parkLogoFirst={international}
           // Une trentaine de camps par saison : tous en grand, le fil était interminable.
           compactAfterMonths={international ? 5 : null}
         />

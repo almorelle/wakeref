@@ -56,6 +56,9 @@ let mountedOnce = false
  * `compactAfterMonths` : au-delà de ce délai, un événement à venir passe en forme
  * compacte, ses coachs en toutes lettres. Pour un fil dense (camps internationaux).
  *
+ * `parkLogoFirst` : le logo du park passe avant celui de l'événement (camps
+ * internationaux) ; celui de l'événement reste le repli.
+ *
  * `parkInName` : le nom de la ligne devient « nom — wakepark », et le wakepark
  * quitte la ligne de méta (il y serait en double). Déjà dans le nom, il n'est pas répété. Les camps l'activent : un
  * nom de camp seul (« Wake camp ») dit rarement où il a lieu.
@@ -63,7 +66,7 @@ let mountedOnce = false
 export default function CompetitionRibbon({
   rows, suggest = false, timeline = true, label,
   copy, toPath = competitionPath, suggestTo = '/competitions/proposer',
-  parkInName = false, compactAfterMonths = null,
+  parkInName = false, compactAfterMonths = null, parkLogoFirst = false,
 }) {
   const tr = useT()
   const t = copy || tr.competitions
@@ -318,7 +321,7 @@ export default function CompetitionRibbon({
                 bucket : un `<img>` brut laissait une case vide, et la ligne perdait
                 son seul repère visuel. */}
             <RemoteLogo
-              path={c.logo_path || c.park_logo_path}
+              path={parkLogoFirst ? (c.park_logo_path || c.logo_path) : (c.logo_path || c.park_logo_path)}
               className={styles.node}
               imgClassName={styles.logo}
               emptyClassName={styles.nodeEmpty}
