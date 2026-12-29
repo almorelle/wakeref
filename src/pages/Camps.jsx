@@ -64,10 +64,7 @@ export default function Camps({ international = false }) {
           : 'The cable wakeboard camp calendar: dates, venues, sign-ups and info.'}
         path={international ? CAMPS_INTL_PATH : CAMPS_PATH}
       />
-      <CampsHeader
-        subtitle={international ? tr.camps.intlSubtitle : tr.camps.subtitle}
-        intl={international || all.some(c => c.international)}
-      />
+      <CampsHeader subtitle={international ? tr.camps.intlSubtitle : tr.camps.subtitle} />
 
       {loading && <Spinner />}
       {failed && <LoadError className={styles.empty} text={tr.camps.loadError} onRetry={retry} />}
@@ -83,6 +80,8 @@ export default function Camps({ international = false }) {
           toPath={campPath}
           suggestTo={CAMPS_PROPOSE_PATH}
           parkInName
+          // Une trentaine de camps par saison : tous en grand, le fil était interminable.
+          compactAfterMonths={international ? 5 : null}
         />
       )}
     </div>

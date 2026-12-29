@@ -1,38 +1,53 @@
-/* Épinglée à droite sous la barre de navigation : l'étiquette d'année du ruban
-   occupe le centre (la gauche sur mobile) à la même hauteur. Seule la bascule
-   reçoit les clics, les cartes qui passent dessous restent cliquables. */
+/* Hauteur des onglets, pour tout ce qui se cale sous eux : l'étiquette d'année du
+   ruban et le défilement (focus, ancres). Vaut 0 sur les pages sans onglets. */
+:root:has(.bar) { --sub-h: 46px; }
+
+/* Papier plein et grain, comme la barre de navigation contre laquelle elle se
+   cale. `- 1px` : elle recouvre son filet pointillé, sinon doublé. */
 .bar {
   position: sticky;
-  top: var(--nav-h);
+  top: calc(var(--nav-h) - 1px);
   z-index: 3;
-  max-width: var(--page-max);
-  width: 100%;
-  margin: 0 auto;
-  padding: .4rem 1.25rem;
-  display: flex;
-  justify-content: flex-end;
-  pointer-events: none;
+  height: 46px;
+  background-color: var(--c-bg);
+  background-image: var(--grain);
+  background-size: 3px 3px;
+  border-block: 1px solid var(--c-text);
 }
 .views {
-  display: flex;
-  pointer-events: auto;
-  background: var(--c-bg);
-  border: 1px solid var(--c-text);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
 }
 .views a {
-  padding: 8px 13px 7px;
-  font-size: 10.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--c-text);
 }
-.views a:hover { color: var(--c-accent-ink); }
+.views a + a { border-left: 1px dotted var(--c-rule); }
+.views a:active { color: var(--c-accent-ink); }
+@media (hover: hover) { .views a:hover { color: var(--c-accent-ink); } }
 .views a.on { background: var(--c-text); color: var(--c-bg); }
+/* Les onglets se touchent : l'anneau de focus passe à l'intérieur. */
+.views a:focus-visible { outline-offset: -4px; }
 
-/* Sur mobile, seule l'AUTRE vue est proposée : la bascule entière couvrait les
-   dates qui défilent dessous. Le contenu dit déjà quelle vue est ouverte. */
-@media (max-width: 800px) {
-  .views a { padding: 11px 13px 10px; }
-  .views a.on { display: none; }
+/* Sur grand écran, la largeur du contenu et non celle de la fenêtre : un bandeau
+   d'un bord à l'autre pesait trop (avis du propriétaire, 2026-12-29). */
+@media (min-width: 801px) {
+  .bar {
+    width: calc(100% - 2 * var(--page-pad));
+    max-width: calc(var(--page-max) - 2 * var(--page-pad));
+    margin: 0 auto;
+    border-inline: 1px solid var(--c-text);
+  }
+}
+@media (max-width: 420px) {
+  .views a { font-size: 11px; letter-spacing: .06em; }
 }

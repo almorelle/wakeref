@@ -290,7 +290,8 @@
    cartes qui doivent rester cliquables. */
 .year {
   position: sticky;
-  top: var(--nav-h);
+  /* `--sub-h` : les onglets des wake camps, collés au-dessus (CampsHeader). */
+  top: calc(var(--nav-h) + var(--sub-h, 0px));
   z-index: 2;
   margin: 1.6rem 0 .3rem;
   padding: .4rem 0;
@@ -325,13 +326,14 @@
 /* Une étiquette, pas un bandeau : fond papier et filet pointillé (celui de la
    ligne de temps), pour qu'elle se lise comme un objet posé quand des cartes
    passent dessous. */
-.year span {
+.year h2 {
   display: inline-block;
   background-color: var(--c-bg);
   border: 1px dotted var(--c-rule);
   padding: 3px 14px 2px;
   font-family: var(--font-title);
   font-size: 17px;
+  font-weight: 400;
   letter-spacing: .16em;
   color: var(--c-muted);
 }
@@ -480,6 +482,10 @@
 .compact .when { font-size: 19px; line-height: 1; }
 .compact .month { font-size: .8em; }
 .compact .meta { font-size: 10.5px; }
+/* À venir, donc encore à lire : plus grand que la méta du passé, et de l'air entre
+   deux lignes, qui en comptent trois. */
+.compact .farCoaches { font-size: 12.5px; }
+.far { padding: .4rem 0; }
 
 /* La colonne se resserre : les cartes compactes se rapprochent de la ligne. */
 .compact.left  .card { padding-right: .5rem; }

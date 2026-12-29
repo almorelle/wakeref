@@ -149,7 +149,7 @@ async function fetchDynamicRoutes() {
     changefreq: 'weekly',
   }))
 
-  // Vide, la page n'est liée de nulle part : on ne la déclare pas non plus.
+  // Déclarée seulement quand elle a quelque chose à montrer.
   if ((camps || []).some(c => c.international)) {
     campRoutes.push({ url: CAMPS_INTL_PATH, priority: 0.5, changefreq: 'weekly' })
   }

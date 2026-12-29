@@ -161,7 +161,7 @@ html {
   -webkit-font-smoothing: antialiased;
   /* Barre de navigation collante : un élément qui reçoit le focus ne doit pas
      s'arrêter dessous. */
-  scroll-padding-top: calc(var(--nav-h) + .5rem);
+  scroll-padding-top: calc(var(--nav-h) + var(--sub-h, 0px) + .5rem);
   -webkit-tap-highlight-color: transparent;
 }
 a, button, input, select, textarea, label { touch-action: manipulation; }

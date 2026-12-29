@@ -6,6 +6,7 @@ import {
   competitionState, competitionPath, countdown, dateSegmentsNoYear, nextEvents, todayISO,
 } from '../lib/competitionDates'
 import { coachesOf } from '../lib/coaches'
+import { nameHasPark } from '../lib/parks'
 import { reducedMotion } from '../hooks/useReducedMotion'
 import CoachAvatar from './CoachAvatar'
 import Icon from './Icon'
@@ -52,14 +53,17 @@ let mountedOnce = false
  * vocabulaire (libellés), le chemin d'une fiche et la cible de la ligne « ? »
  * sont passés par l'appelant ; par défaut, ce sont ceux des compétitions.
  *
+ * `compactAfterMonths` : au-delà de ce délai, un événement à venir passe en forme
+ * compacte, ses coachs en toutes lettres. Pour un fil dense (camps internationaux).
+ *
  * `parkInName` : le nom de la ligne devient « nom — wakepark », et le wakepark
- * quitte la ligne de méta (il y serait en double). Les camps l'activent : un
+ * quitte la ligne de méta (il y serait en double). Déjà dans le nom, il n'est pas répété. Les camps l'activent : un
  * nom de camp seul (« Wake camp ») dit rarement où il a lieu.
  */
 export default function CompetitionRibbon({
   rows, suggest = false, timeline = true, label,
   copy, toPath = competitionPath, suggestTo = '/competitions/proposer',
-  parkInName = false,
+  parkInName = false, compactAfterMonths = null,
 }) {
   const tr = useT()
   const t = copy || tr.competitions
@@ -85,6 +89,12 @@ export default function CompetitionRibbon({
   const yearOf = (r) => String(r.date_end || r.date_start).slice(0, 4)
   const currentHasAhead = rows.some((r, i) => states[i] !== 'past' && !r.cancelled && yearOf(r) === thisYear)
   const fullYear = currentHasAhead ? thisYear : String(Number(thisYear) + 1)
+  let farFrom = null
+  if (compactAfterMonths != null) {
+    const limit = new Date(`${todayISO(now)}T00:00:00Z`)
+    limit.setUTCMonth(limit.getUTCMonth() + compactAfterMonths)
+    farFrom = limit.toISOString().slice(0, 10)
+  }
   // Ancre : la compétition en cours, sinon la plus PROCHE à venir. Le tri étant
   // décroissant, celle-ci est la dernière du bloc à venir, juste avant le passé —
   // d'où les `lastIndexOf` plutôt que `indexOf`.
@@ -185,9 +195,11 @@ export default function CompetitionRibbon({
         // années autres que `fullYear` (cf. plus haut). Le fil reste
         // parcourable quand l'archive et les saisons lointaines grossissent.
         const isNext = next.has(c)
-        const compact = timeline && !isNext && (state === 'past' || year !== fullYear)
+        const far = farFrom !== null && state === 'upcoming' && String(c.date_start) > farFrom
+        const compact = timeline && !isNext && (state === 'past' || year !== fullYear || far)
         // Vide pour une compétition : seuls les camps chargent leurs coachs.
         const coaches = compact ? [] : coachesOf(c)
+        const farCoaches = compact && far ? coachesOf(c).map(p => p.name).join(', ') : ''
         const when = (
           <span className={styles.when}>
             {isYear ? <span className={styles.fuzzy}>{t.dateTbd}</span> : (
@@ -210,11 +222,12 @@ export default function CompetitionRibbon({
         // Le scotch « en live » ferme la méta plutôt que d'occuper une ligne à lui.
         // La forme compacte n'y garde que l'état (annulée, en cours). Rendue
         // seulement si elle a un contenu, sinon elle laisse une ligne vide.
-        const meta = (c.cancelled || (isLive && !isNext) || parkInMeta
+        const meta = (c.cancelled || (isLive && !isNext) || parkInMeta || farCoaches
           || (!compact && (c.tour_name || c.affiliation === 'federal'))) && (
           <span className={styles.meta}>
             {c.cancelled && <span className={styles.cancelledTag}>{t.cancelled}</span>}
             {parkInMeta && <span>{c.wakepark}</span>}
+            {farCoaches && <span className={styles.farCoaches}><span className="sr-only">{t.withCoaches} </span>{farCoaches}</span>}
             {!compact && c.tour_name && <span>{c.tour_name}</span>}
             {!compact && c.affiliation === 'federal' && <span>{t.federal}</span>}
             {isLive && !isNext && (
@@ -294,6 +307,7 @@ export default function CompetitionRibbon({
               i % 2 ? styles.right : styles.left,
               c.cancelled && styles.cancelled,
               compact && styles.compact,
+              compact && far && styles.far,
               isNext && styles.next,
               isNext && !c.poster_path && styles.noPoster,
             ].filter(Boolean).join(' ')}
@@ -317,7 +331,7 @@ export default function CompetitionRibbon({
               <span className={styles.name}>
                 {c.name}
                 {/* Le park passe à la ligne d'un bloc : « Hip-Notics » se coupait au tiret. */}
-                {parkInName && c.wakepark && <> — <span className={styles.park}>{c.wakepark}</span></>}
+                {parkInName && c.wakepark && !nameHasPark(c) && <> — <span className={styles.park}>{c.wakepark}</span></>}
               </span>
               {parkPrint ? (
                 <span className={styles.withPrints}>
@@ -358,7 +372,8 @@ export default function CompetitionRibbon({
 // pendant tout le défilement (un `sticky` ne colle que dans son parent, et
 // l'entrée d'une ligne ne fait qu'une ligne de haut). Le titre suivant, plus
 // bas dans le DOM, se pose par-dessus en arrivant : on lit toujours l'année
-// que l'on parcourt.
+// que l'on parcourt. Un vrai titre : au lecteur d'écran, il permet de sauter d'une
+// année à l'autre.
 const yearItem = (year) => (
-  <li className={styles.year}><span>{year}</span></li>
+  <li className={styles.year}><h2>{year}</h2></li>
 )

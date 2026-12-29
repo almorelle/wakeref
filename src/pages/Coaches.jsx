@@ -38,6 +38,7 @@ export default function Coaches() {
   }, [])
 
   const coaches = sortCoaches(coachesFromCamps(camps))
+  const french = coaches.filter(c => !isIntlCoach(c))
   const intl = coaches.filter(isIntlCoach)
   // Sans coach annoncé, un camp à venir serait invisible de cette vue.
   const orphans = splitCamps(camps).ahead.filter(c => !c.cancelled && coachesOf(c).length === 0)
@@ -51,7 +52,7 @@ export default function Coaches() {
         descriptionEn="The coaches behind cable wakeboard camps, and their upcoming camps."
         path={COACHES_PATH}
       />
-      <CampsHeader subtitle={tr.camps.coachesSubtitle} intl={camps.some(c => c.international)} />
+      <CampsHeader subtitle={tr.camps.coachesSubtitle} />
 
       {loading && <span className="spinner" role="status" aria-label={tr.camps.loading} />}
       {failed && <p className={pageStyles.empty}>{tr.camps.loadError}</p>}
@@ -59,19 +60,26 @@ export default function Coaches() {
       {!loading && !failed && (
         <div className={styles.wrap}>
           {coaches.length === 0 && <p className={styles.none}>{tr.camps.noCoaches}</p>}
-          <CoachGrid coaches={coaches.filter(c => !isIntlCoach(c))} />
-
-          {orphans.length > 0 && (
-            <section className={styles.orphans}>
-              <h2 className={styles.h2}>{tr.camps.coachesTbd}</h2>
-              <CampList camps={orphans} />
+          {french.length > 0 && (
+            <section className={styles.group}>
+              {/* Seul groupe de la page : le titre n'aurait rien à distinguer. */}
+              {intl.length > 0 && <h2 className={styles.groupTitle}>{tr.camps.coachesFrench}</h2>}
+              <CoachGrid coaches={french} />
             </section>
           )}
 
           {intl.length > 0 && (
-            <section className={styles.orphans}>
-              <h2 className={`${styles.h2} ${styles.h2Grid}`}>{tr.camps.viewIntl}</h2>
+            <section className={styles.group}>
+              <h2 className={styles.groupTitle}>{tr.camps.coachesIntl}</h2>
               <CoachGrid coaches={intl} />
+            </section>
+          )}
+
+          {/* En dernier : entre les deux groupes, cette liste coupait la page. */}
+          {orphans.length > 0 && (
+            <section className={styles.orphans}>
+              <h2 className={styles.h2}>{tr.camps.coachesTbd}</h2>
+              <CampList camps={orphans} />
             </section>
           )}
         </div>
