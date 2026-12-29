@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
 import { competitionState, formatCompetitionDate, idFromParam } from '../lib/competitionDates'
-import { CAMP_DETAIL_COLS, CAMP_LIST_COLS, CAMPS_PATH, campPath, campYear } from '../lib/camps'
+import { CAMP_DETAIL_COLS, CAMP_LIST_COLS, CAMPS_INTL_PATH, CAMPS_PATH, campPath, campYear } from '../lib/camps'
 import { coachPath, coachesOf } from '../lib/coaches'
 import { useTrackCampView } from '../hooks/useTrackCampView'
 import SEO from '../components/SEO'
@@ -39,7 +39,7 @@ function CampDetail({ idSlug }) {
   const navigate = useNavigate()
   // Venu du fil, « ← Camps » revient en arrière au lieu d'ouvrir une page neuve,
   // et retrouve la position de défilement (cf. CompetitionDetail).
-  const fromAgenda = useLocation().state?.from === CAMPS_PATH
+  const { state: navState } = useLocation()
   const [camp, setCamp] = useState(null)
   const [siblings, setSiblings] = useState([])
   const [loading, setLoading] = useState(!!id)
@@ -66,7 +66,7 @@ function CampDetail({ idSlug }) {
       const year = campYear(data)
       const { data: sib, error: sErr } = await supabase.from('camps')
         .select(CAMP_LIST_COLS)
-        .eq('published', true)
+        .eq('published', true).eq('international', data.international)
         .gte('date_start', `${Number(year) - 1}-01-01`).lte('date_start', `${year}-12-31`)
         .neq('id', id).order('date_start').order('id')
       if (cancelled) return
@@ -83,6 +83,8 @@ function CampDetail({ idSlug }) {
   if (failed) return <p className={styles.loadError}>{tr.camps.loadError}</p>
   if (!camp) return <NotFound />
 
+  const agendaPath = camp.international ? CAMPS_INTL_PATH : CAMPS_PATH
+  const fromAgenda = navState?.from === agendaPath
   const state = competitionState(camp)
   // Chaque description porte la date dans SA langue (cf. CompetitionDetail).
   const suffixFr = formatCompetitionDate(camp, 'fr') + (camp.wakepark ? ` — ${camp.wakepark}` : '')
@@ -105,7 +107,7 @@ function CampDetail({ idSlug }) {
             position, là où un PUSH relancerait l'ancrage sur « aujourd'hui ».
             Le href reste celui du fil pour le clic milieu. */}
         <Link
-          to={CAMPS_PATH}
+          to={agendaPath}
           className="btn btn-ghost btn-sm"
           onClick={(e) => {
             if (!fromAgenda || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return

@@ -2,7 +2,7 @@
 //
 // Ce n'est qu'un traducteur entre Claude et la base : la clé reçue est transmise
 // telle quelle, et c'est la base qui la vérifie et borne ce qu'elle permet
-// (migrations 0043 à 0045). Donc ici : clé PUBLIQUE seulement, jamais la clé secrète ni
+// (migrations 0043 à 0046). Donc ici : clé PUBLIQUE seulement, jamais la clé secrète ni
 // `service_role`, qui contourneraient ces contrôles.
 //
 // Se déploie avec `--no-verify-jwt` : la clé du connecteur n'est pas un JWT.
@@ -73,6 +73,7 @@ const BROUILLON = z.strictObject({
   annee: z.number().int().optional().describe('À la place des dates, quand seule l’année est sûre'),
   park_id: z.number().int().optional().describe('Numéro venant de lister_parks ou de creer_fiche. Omettre si inconnu'),
   coach_ids: z.array(z.number().int()).max(20).optional().describe('Camps seulement. Numéros venant de lister_coachs ou de creer_fiche, dans l’ordre d’affichage'),
+  international: z.boolean().optional().describe('Camps seulement. true = page « International », hors du calendrier principal. Pour les camps de coachs étrangers non francophones ; le lieu ne compte pas. Omettre en cas de doute'),
   affiliation: z.enum(['independent', 'federal']).optional().describe('Compétitions seulement. federal = organisée par une fédération'),
   tour_name: z.string().max(160).optional().describe('Compétitions seulement. Nom du circuit, orthographe identique aux autres étapes'),
   tour_url: lien('Compétitions seulement. Site du circuit'),
@@ -92,7 +93,7 @@ const FICHE = z.strictObject({
 const texte = (t: string, isError = false) => ({ content: [{ type: 'text' as const, text: t }], isError })
 
 function serveur(cle: string) {
-  const server = new McpServer({ name: 'wakeref', version: '0.3.0' })
+  const server = new McpServer({ name: 'wakeref', version: '0.4.0' })
 
   server.registerTool('lister_parks', {
     title: 'Lister les parks',

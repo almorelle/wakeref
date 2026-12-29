@@ -1154,6 +1154,9 @@ create table if not exists public.camps (
 
 create index if not exists camps_date_start_idx on public.camps (date_start desc);
 
+-- Migration 0046 : camp rangé sur /wake-camps/international, hors du calendrier principal.
+alter table public.camps add column if not exists international boolean not null default false;
+
 drop trigger if exists camps_updated_at on public.camps;
 create trigger camps_updated_at
   before update on public.camps
@@ -1506,7 +1509,8 @@ grant execute on function public.coach_view_stats()       to authenticated;
 insert into public.page_routes (path, label) values
   ('/wake-camps',          'Agenda des wake camps'),
   ('/wake-camps/proposer', 'Proposer un wake camp'),
-  ('/wake-camps/coachs',   'Wake camps par coach')
+  ('/wake-camps/coachs',   'Wake camps par coach'),
+  ('/wake-camps/international', 'Wake camps internationaux')
 on conflict (path) do nothing;
 
 -- ── set_competition_videos (migration 0041) ────────────────────────────────────────────────
@@ -1719,7 +1723,7 @@ begin
 
   -- Tout champ imprévu est refusé, `published` compris, plutôt qu'ignoré.
   select string_agg(k, ', ') into inconnu from jsonb_object_keys(brouillon) k
-   where k <> all (communs || case genre when 'competition' then compet else array['coach_ids'] end);
+   where k <> all (communs || case genre when 'competition' then compet else array['coach_ids', 'international'] end);
   if inconnu is not null then
     raise exception 'Champ non prévu pour ce type : %.', left(inconnu, 200) using errcode = 'PT422';
   end if;
@@ -1732,6 +1736,10 @@ begin
   end if;
   if coalesce(brouillon ->> 'affiliation', 'independent') not in ('independent', 'federal') then
     raise exception 'affiliation : « independent » ou « federal ».' using errcode = 'PT422';
+  end if;
+
+  if jsonb_typeof(brouillon -> 'international') not in ('boolean', 'null') then
+    raise exception 'international : true ou false attendu.' using errcode = 'PT422';
   end if;
 
   -- Dates : un jour exact, ou l'année seule (stockée au 31 décembre, cf. 0017).
@@ -1805,10 +1813,10 @@ begin
     ) returning id into nouveau;
   else
     insert into public.camps (
-      name, date_start, date_end, date_precision, park_id,
+      name, date_start, date_end, date_precision, park_id, international,
       info_url, entry_url, organiser_instagram_url, published
     ) values (
-      nom, debut, fin, prec, park,
+      nom, debut, fin, prec, park, coalesce((brouillon ->> 'international')::boolean, false),
       private.connector_lien(brouillon, 'info_url'),
       private.connector_lien(brouillon, 'entry_url'),
       private.connector_lien(brouillon, 'organiser_instagram_url'),

@@ -11,7 +11,7 @@ import styles from './AdminCompetitions.module.css'
 // sont que des enveloppes (table, route, libellés).
 //
 // `extraCols` : colonnes propres à la table, en plus des communes.
-// `badge(row)` : étiquette supplémentaire d'une ligne.
+// `badge(row)` : étiquette supplémentaire d'une ligne, ou rien.
 export default function ListingAdmin({ table, path, copy, extraCols, badge }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -106,7 +106,7 @@ export default function ListingAdmin({ table, path, copy, extraCols, badge }) {
               <div className={styles.badges}>
                 <span className={styles.badge}>{formatCompetitionDate(c)}</span>
                 {c.wakepark && <span className={styles.badge}>{c.wakepark}</span>}
-                {badge && <span className={styles.badge}>{badge(c)}</span>}
+                {badge?.(c) && <span className={styles.badge}>{badge(c)}</span>}
                 {c.cancelled && <span className={styles.cancelled}>{copy.cancelled}</span>}
                 {!c.published && <span className={styles.unpub}>{copy.unpublished}</span>}
               </div>

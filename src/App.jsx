@@ -93,10 +93,13 @@ export default function App() {
                 n'en prend qu'un. Groupée ici pour rester lisible avec les autres. */}
             <Route path="/competitions/circuit/:slug" element={<TourCompetitions />} />
             <Route path="/competitions/:idSlug" element={<CompetitionDetail />} />
-            {/* Camps : même ordre de déclaration. `proposer` et `coachs` avant
+            {/* Camps : même ordre de déclaration. `proposer`, `international` et `coachs` avant
                 `/wake-camps/:idSlug`, sinon ils seraient lus comme un id. */}
             <Route path="/wake-camps" element={<Camps />} />
             <Route path="/wake-camps/proposer" element={<SubmitCamp />} />
+            {/* `key` : sans elle, passer d'un calendrier à l'autre garderait le fil
+                monté, et il ne se recalerait pas sur « aujourd'hui ». */}
+            <Route path="/wake-camps/international" element={<Camps key="international" international />} />
             <Route path="/wake-camps/coachs" element={<Coaches />} />
             <Route path="/wake-camps/coachs/:idSlug" element={<CoachDetail />} />
             <Route path="/wake-camps/:idSlug" element={<CampDetail />} />

@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 // copies divergentes produiraient des URLs de sitemap différentes des canonical.
 import { competitionPath, slugify } from '../src/lib/competitionDates.js'
 import { tourPath, FEDERAL_PATH } from '../src/lib/competitionAssets.js'
-import { campPath, CAMPS_PATH } from '../src/lib/camps.js'
+import { campPath, CAMPS_PATH, CAMPS_INTL_PATH } from '../src/lib/camps.js'
 import { coachPath, coachesFromCamps, COACHES_PATH } from '../src/lib/coaches.js'
 import { writeFileSync, mkdirSync, existsSync } from 'fs'
 
@@ -137,7 +137,7 @@ async function fetchDynamicRoutes() {
   // fil `/wake-camps` étant dans les routes statiques.
   const { data: camps, error: campErr } = await supabase
     .from('camps')
-    .select('id, name, camp_coaches(sort_order, coaches(id, name))')
+    .select('id, name, international, camp_coaches(sort_order, coaches(id, name))')
     .eq('published', true)
     .limit(MAX_ROWS)
   if (campErr) throw campErr
@@ -148,6 +148,11 @@ async function fetchDynamicRoutes() {
     priority: 0.6,
     changefreq: 'weekly',
   }))
+
+  // Vide, la page n'est liée de nulle part : on ne la déclare pas non plus.
+  if ((camps || []).some(c => c.international)) {
+    campRoutes.push({ url: CAMPS_INTL_PATH, priority: 0.5, changefreq: 'weekly' })
+  }
 
   // Un coach n'a de page que par ses camps publiés : on les déduit des camps.
   const coachRoutes = coachesFromCamps(camps).map(c => ({

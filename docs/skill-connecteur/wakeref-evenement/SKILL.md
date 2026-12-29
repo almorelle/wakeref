@@ -23,6 +23,7 @@ Relever ce qui est écrit : nom, dates, lieu, organisateur, liens, comptes @ cit
 - **Date floue** (« mi-juillet ») : demander les jours exacts, ou proposer l'année seule (`annee`).
 - **Park** : appeler `lister_parks` et rapprocher malgré les fautes, tirets et abréviations (« hipnotics » = « Hip-Notics »). Le lien ou l'Instagram compte plus que le nom.
 - **Coachs** (camps) : appeler `lister_coachs`, même méthode, dans l'ordre de la source.
+- **International** (camps) : le calendrier principal met en avant les coachs français et francophones, où que le camp ait lieu. Si tous les coachs sont étrangers, proposer `international: true` et l'afficher dans la fiche ; c'est l'utilisateur qui tranche. Ne pas déduire une nationalité d'un nom : demander.
 - Deux fiches possibles : demander. Un nom proche n'est pas une absence : proposer la fiche existante.
 - Aucune fiche : proposer de la créer, avec le nom et le lien lus sur la source (park : site ou Instagram ; coach : profil Instagram). Un @ seul ne donne pas le nom : le demander.
 - **Affiliation** (compétitions) : `federal` seulement si une fédération organise ; sinon `independent`.

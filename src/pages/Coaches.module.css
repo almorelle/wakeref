@@ -49,6 +49,8 @@
   color: var(--c-muted);
   margin-bottom: .5rem;
 }
+/* Au-dessus de photos inclinées, il faut plus d'air qu'au-dessus d'une liste. */
+.h2Grid { margin-bottom: 1.25rem; }
 
 /* ══════════════ Fiche ══════════════ */
 .head { display: flex; align-items: flex-end; gap: 22px; }

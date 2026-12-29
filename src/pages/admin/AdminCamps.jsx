@@ -15,5 +15,8 @@ const COPY = {
 }
 
 export default function AdminCamps() {
-  return <ListingAdmin table="camps" path="/admin/camps" copy={COPY} />
+  return (
+    <ListingAdmin table="camps" path="/admin/camps" copy={COPY}
+      extraCols="international" badge={c => c.international && 'International'} />
+  )
 }

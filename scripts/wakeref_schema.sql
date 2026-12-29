@@ -232,6 +232,7 @@ CREATE TABLE public.camps (
                                      poster_path text CHECK (char_length(poster_path) <= 500),
                                      logo_path text CHECK (char_length(logo_path) <= 500),
                                      published boolean NOT NULL DEFAULT true,
+                                     international boolean NOT NULL DEFAULT false,
                                      created_at timestamp with time zone NOT NULL DEFAULT now(),
                                      updated_at timestamp with time zone NOT NULL DEFAULT now(),
                                      CONSTRAINT camps_pkey PRIMARY KEY (id),

@@ -31,6 +31,9 @@ export function coachesFromCamps(camps) {
   return [...byId.values()]
 }
 
+// Un seul camp dans le calendrier principal suffit à y ranger le coach.
+export const isIntlCoach = (coach) => coach.camps.every(c => c.international)
+
 const start = (c) => String(c.date_start)
 const end = (c) => String(c.date_end || c.date_start)
 

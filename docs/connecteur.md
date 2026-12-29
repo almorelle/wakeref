@@ -20,7 +20,7 @@ La base vérifie la clé et fixe les limites. L'Edge Function ne fait que transm
 
 ## Installer
 
-1. Appliquer `scripts/migrations/0043-connecteur-claude.sql`, `0044-connecteur-brouillons.sql`, puis `0045-connecteur-parks-coachs.sql`, dans l'éditeur SQL.
+1. Appliquer `scripts/migrations/0043-connecteur-claude.sql`, `0044-connecteur-brouillons.sql`, `0045-connecteur-parks-coachs.sql`, puis `0046-camps-international.sql`, dans l'éditeur SQL.
 2. Déployer la fonction :
    ```bash
    npx supabase functions deploy mcp --no-verify-jwt --project-ref <ref>

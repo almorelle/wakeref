@@ -43,6 +43,7 @@ export const PAGE_ROUTES = [
   { path: '/wake-camps',                label: 'Agenda des wake camps'     },
   { path: '/wake-camps/proposer',       label: 'Proposer un wake camp'     },
   { path: '/wake-camps/coachs',         label: 'Wake camps par coach'      },
+  { path: '/wake-camps/international',  label: 'Wake camps internationaux' },
   { path: '/composition',               label: 'Compo'                     },
   { path: '/composition/:id',           label: 'Run partagé'               },
   { path: '/entrainement-juge',         label: 'Entraînement juge'         },

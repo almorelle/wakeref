@@ -5,6 +5,7 @@ import { useListingForm } from '../../hooks/useListingForm'
 import CoachPicker from './CoachPicker'
 import { Section } from './ListingFields'
 import ListingForm from './ListingForm'
+import styles from './CompetitionForm.module.css'
 
 // Enveloppe : champs communs et enregistrement vivent dans `ListingForm` et
 // `useListingForm`, partagés avec les compétitions. Propre aux camps : les coachs.
@@ -15,7 +16,7 @@ const CONFIG = {
   empty: {
     name: '', date_start: '', date_end: '', date_precision: 'day',
     cancelled: false, info_url: '', entry_url: '', organiser_instagram_url: '',
-    published: true,
+    published: true, international: false,
   },
   links: [
     { key: 'info_url',                label: 'Page d’infos',         ph: 'https://…' },
@@ -53,6 +54,10 @@ export default function CampForm() {
       about={
         <Section title="Coachs">
           <CoachPicker value={state.items} onChange={state.setItems} onPending={setCoachPending} toast={state.toast} />
+          <label className={styles.publishLabel}>
+            <input type="checkbox" checked={state.form.international} onChange={state.set('international')} />
+            International : sur la page à part, hors du calendrier principal
+          </label>
         </Section>
       }
     />

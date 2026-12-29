@@ -7,6 +7,9 @@ import { slugify } from './competitionDates.js'
 import { PARK_COLS } from './parks.js'
 
 export const CAMPS_PATH = '/wake-camps'
+// Camps que l'admin range hors du calendrier principal (`camps.international`,
+// 0046) : un choix éditorial au cas par cas, pas une règle de lieu ni de nationalité.
+export const CAMPS_INTL_PATH = '/wake-camps/international'
 export const CAMPS_PROPOSE_PATH = '/wake-camps/proposer'
 
 // Id en tête, slug décoratif : même règle que les compétitions (seul l'id est lu).
@@ -22,7 +25,7 @@ export const CAMP_LIST_COLS =
   'id, name, date_start, date_end, date_precision, cancelled, logo_path, ' + PARK_COLS
 
 export const CAMP_DETAIL_COLS = `id, name, date_start, date_end, date_precision,
-  cancelled, info_url, entry_url, organiser_instagram_url, poster_path, ${PARK_COLS},
+  cancelled, international, info_url, entry_url, organiser_instagram_url, poster_path, ${PARK_COLS},
   camp_coaches(sort_order, coaches(id, name, instagram_url, photo_path))`
 
 // L'année de rattachement d'un camp : celle de la FIN, comme dans le fil (où

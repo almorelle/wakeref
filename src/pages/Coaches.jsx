@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useT } from '../i18n/useT'
 import { CAMP_LIST_COLS } from '../lib/camps'
-import { COACHES_PATH, coachPath, coachesFromCamps, coachesOf, sortCoaches, splitCamps } from '../lib/coaches'
+import { COACHES_PATH, coachPath, coachesFromCamps, coachesOf, isIntlCoach, sortCoaches, splitCamps } from '../lib/coaches'
 import SEO from '../components/SEO'
 import CampsHeader from '../components/CampsHeader'
 import CoachAvatar from '../components/CoachAvatar'
@@ -25,7 +25,7 @@ export default function Coaches() {
     ;(async () => {
       const { data, error } = await supabase
         .from('camps')
-        .select(`${CAMP_LIST_COLS}, camp_coaches(sort_order, coaches(id, name, photo_path))`)
+        .select(`${CAMP_LIST_COLS}, international, camp_coaches(sort_order, coaches(id, name, photo_path))`)
         .eq('published', true)
         .order('date_start', { ascending: false })
         .limit(2000)
@@ -38,6 +38,7 @@ export default function Coaches() {
   }, [])
 
   const coaches = sortCoaches(coachesFromCamps(camps))
+  const intl = coaches.filter(isIntlCoach)
   // Sans coach annoncé, un camp à venir serait invisible de cette vue.
   const orphans = splitCamps(camps).ahead.filter(c => !c.cancelled && coachesOf(c).length === 0)
 
@@ -50,7 +51,7 @@ export default function Coaches() {
         descriptionEn="The coaches behind cable wakeboard camps, and their upcoming camps."
         path={COACHES_PATH}
       />
-      <CampsHeader subtitle={tr.camps.coachesSubtitle} />
+      <CampsHeader subtitle={tr.camps.coachesSubtitle} intl={camps.some(c => c.international)} />
 
       {loading && <span className="spinner" role="status" aria-label={tr.camps.loading} />}
       {failed && <p className={pageStyles.empty}>{tr.camps.loadError}</p>}
@@ -58,19 +59,7 @@ export default function Coaches() {
       {!loading && !failed && (
         <div className={styles.wrap}>
           {coaches.length === 0 && <p className={styles.none}>{tr.camps.noCoaches}</p>}
-          <ul className={styles.grid} role="list">
-            {coaches.map(c => (
-              <li key={c.id}>
-                <Link to={coachPath(c)} className={styles.card}>
-                  <CoachAvatar coach={c} className={styles.photo} />
-                  <span className={styles.name}>{c.name}</span>
-                  <span className={styles.count}>
-                    {(c.total > 1 ? tr.camps.countMany : tr.camps.countOne).replace('{n}', c.total)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <CoachGrid coaches={coaches.filter(c => !isIntlCoach(c))} />
 
           {orphans.length > 0 && (
             <section className={styles.orphans}>
@@ -78,8 +67,34 @@ export default function Coaches() {
               <CampList camps={orphans} />
             </section>
           )}
+
+          {intl.length > 0 && (
+            <section className={styles.orphans}>
+              <h2 className={`${styles.h2} ${styles.h2Grid}`}>{tr.camps.viewIntl}</h2>
+              <CoachGrid coaches={intl} />
+            </section>
+          )}
         </div>
       )}
     </div>
+  )
+}
+
+function CoachGrid({ coaches }) {
+  const tr = useT()
+  return (
+    <ul className={styles.grid} role="list">
+      {coaches.map(c => (
+        <li key={c.id}>
+          <Link to={coachPath(c)} className={styles.card}>
+            <CoachAvatar coach={c} className={styles.photo} />
+            <span className={styles.name}>{c.name}</span>
+            <span className={styles.count}>
+              {(c.total > 1 ? tr.camps.countMany : tr.camps.countOne).replace('{n}', c.total)}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }
