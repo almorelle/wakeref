@@ -670,6 +670,13 @@ export default function Home() {
               text={tr.wakeonText}
               button={tr.wakeonButton}
             />
+            <PartnerBanner
+              href="https://getplaque.app/"
+              logo={<img src="/plaque-logo.svg" alt="PLAQUÉ" width={64} height={64} loading="lazy" className={`${styles.partnerLogo} ${styles.partnerLogoWide}`} />}
+              title={tr.plaqueTitle}
+              text={tr.plaqueText}
+              button={tr.plaqueButton}
+            />
           </>
         )}
       </div>

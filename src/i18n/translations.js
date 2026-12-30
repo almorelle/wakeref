@@ -51,6 +51,9 @@ export const t = {
     wakeonTitle:     'T\'as toujours rêvé d\'un Tony Hawk ou d\'un SSX version wake ?',
     wakeonText:      'Wakeon l\'a fait, au câble et avec 130 figures à poser. Ça se joue direct dans le navigateur.',
     wakeonButton:    'Jouer à Wakeon Game',
+    plaqueTitle:     'T\'as plaqué ton trick ? Prouve-le !',
+    plaqueText:      'Sur l\'app PLAQUÉ, tu filmes ton trick et ta bande le valide. Même tes chutes comptent.',
+    plaqueButton:    'Découvrir PLAQUÉ',
 
     // Figures list
     all:     'Tous',
@@ -542,6 +545,9 @@ export const t = {
     wakeonTitle:       'Always dreamed of a Tony Hawk or SSX for wake?',
     wakeonText:        'Wakeon made it: cable riding, 130 tricks to land, straight in your browser.',
     wakeonButton:      'Play Wakeon Game',
+    plaqueTitle:       'Stomped your trick? Prove it!',
+    plaqueText:        'On the PLAQUÉ app, you film your trick and your crew approves it. Even your falls count.',
+    plaqueButton:      'Discover PLAQUÉ',
     noResults:         (q) => `No trick found for "${q}"`,
 
     // Figures list

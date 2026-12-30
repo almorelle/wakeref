@@ -703,6 +703,9 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   flex-shrink: 0;
   transition: transform var(--t-mid);
 }
+/* Logo tout en longueur : agrandi, il déborde de sa case de 48px par des marges
+   négatives, pour que les textes des bandeaux restent alignés. */
+.partnerLogoWide { width: 64px; height: 64px; margin: -8px; }
 .partnerBody { flex: 1; min-width: 0; transition: transform var(--t-fast); }
 .partnerTitle {
   font-family: var(--font-title);
