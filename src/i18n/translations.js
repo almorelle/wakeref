@@ -47,7 +47,10 @@ export const t = {
     ctaButton:       'Soumettre ma vidéo',
     wctTitle:        'Tu maîtrises ces tricks ?',
     wctText:         'Ajoute-les sur World Cable Tricks et construis ton profil de rider.',
-    wctButton:       'Crée ton profil WTC',
+    wctButton:       'Crée ton profil WCT',
+    wakeonTitle:     'T\'as toujours rêvé d\'un Tony Hawk ou d\'un SSX version wake ?',
+    wakeonText:      'Wakeon l\'a fait, au câble et avec 130 figures à poser. Ça se joue direct dans le navigateur.',
+    wakeonButton:    'Jouer à Wakeon Game',
 
     // Figures list
     all:     'Tous',
@@ -536,6 +539,9 @@ export const t = {
     wctTitle:          'Wanna claim your tricks?',
     wctText:           'Add them on World Cable Tricks and build your rider profile.',
     wctButton:         'Build your WCT profile',
+    wakeonTitle:       'Always dreamed of a Tony Hawk or SSX for wake?',
+    wakeonText:        'Wakeon made it: cable riding, 130 tricks to land, straight in your browser.',
+    wakeonButton:      'Play Wakeon Game',
     noResults:         (q) => `No trick found for "${q}"`,
 
     // Figures list

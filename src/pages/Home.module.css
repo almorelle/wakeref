@@ -684,8 +684,8 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
 .ctaText { font-size: 14.5px; color: var(--c-muted); line-height: 1.6; max-width: 56ch; }
 .ctaBtn { margin-top: 6px; }
 
-/* ══════════════ Bandeau World Cable Tricks ══════════════ */
-.wctBanner {
+/* ══════════════ Bandeaux des sites amis ══════════════ */
+.partnerBanner {
   margin-top: 2rem;
   padding: 1.25rem 0;
   border-bottom: 1px dotted var(--c-rule);
@@ -693,16 +693,18 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   align-items: center;
   gap: 1.25rem;
 }
-.wctBanner:hover .wctBody { transform: translateX(6px); }
-.wctLogo {
+/* Deux bandeaux qui se suivent : le filet du premier suffit à les séparer. */
+.partnerBanner + .partnerBanner { margin-top: 0; }
+.partnerBanner:hover .partnerBody { transform: translateX(6px); }
+.partnerLogo {
   width: 48px;
   height: 48px;
   object-fit: contain;
   flex-shrink: 0;
   transition: transform var(--t-mid);
 }
-.wctBody { flex: 1; min-width: 0; transition: transform var(--t-fast); }
-.wctTitle {
+.partnerBody { flex: 1; min-width: 0; transition: transform var(--t-fast); }
+.partnerTitle {
   font-family: var(--font-title);
   font-size: 22px;
   line-height: 1;
@@ -711,8 +713,8 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   color: var(--c-text);
   margin-bottom: 4px;
 }
-.wctText { font-size: 13.5px; color: var(--c-muted); line-height: 1.5; }
-.wctBtn {
+.partnerText { font-size: 13.5px; color: var(--c-muted); line-height: 1.5; }
+.partnerBtn {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -728,11 +730,11 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   white-space: nowrap;
   transition: color var(--t-fast);
 }
-.wctBanner:hover .wctBtn { color: var(--c-accent-ink); }
+.partnerBanner:hover .partnerBtn { color: var(--c-accent-ink); }
 
 @media (max-width: 600px) {
-  .wctBanner { flex-wrap: wrap; gap: 1rem; }
-  .wctBtn { width: 100%; justify-content: space-between; }
+  .partnerBanner { flex-wrap: wrap; gap: 1rem; }
+  .partnerBtn { width: 100%; justify-content: space-between; }
 }
 
 @media (max-width: 760px) {
@@ -794,7 +796,7 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
 @media (hover: hover) {
   .mod:hover .modImg img,
   .card:hover .cardMedia video { transform: scale(1.04); }
-  .wctBanner:hover .wctLogo { transform: scale(1.06); }
+  .partnerBanner:hover .partnerLogo { transform: scale(1.06); }
 }
 @media (hover: none) {
   /* Transition raccourcie : un appui dure moins qu'un survol, une montée en
@@ -802,7 +804,7 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   .modImg img,
   .cardMedia video { transition-duration: .18s; }
   .card:active .cardMedia video { transform: scale(1.04); }
-  .wctBanner:active .wctLogo { transform: scale(1.06); }
+  .partnerBanner:active .partnerLogo { transform: scale(1.06); }
 
   .mod:active .modImg img { transform: scale(1.04); }
 }
@@ -816,6 +818,6 @@ a.creditBy:hover { color: #8f2a64; transform: rotate(0deg); }
   .card:hover .cardMedia video,
   .card:active .cardMedia video,
   .mod:active .modImg img,
-  .wctBanner:hover .wctLogo,
-  .wctBanner:active .wctLogo { transform: none; }
+  .partnerBanner:hover .partnerLogo,
+  .partnerBanner:active .partnerLogo { transform: none; }
 }

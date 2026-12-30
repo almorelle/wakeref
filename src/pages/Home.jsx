@@ -126,6 +126,27 @@ function PreviewCard({ figure, clip }) {
   )
 }
 
+// Bandeau vers un site ami, en bas de page.
+function PartnerBanner({ href, logo, title, text, button }) {
+  return (
+    <a
+      href={externalUrl(href, { ref: true })}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={styles.partnerBanner}
+    >
+      {logo}
+      <div className={styles.partnerBody}>
+        <p className={styles.partnerTitle}>{title}</p>
+        <p className={styles.partnerText}>{text}</p>
+      </div>
+      <span className={styles.partnerBtn}>
+        {button} <Icon name="arrow-right" size={15} />
+      </span>
+    </a>
+  )
+}
+
 export default function Home() {
   const [query, setQuery] = useState('')
   const [searchResults, setSearchResults] = useState(null)
@@ -635,21 +656,20 @@ export default function Home() {
               </div>
             </section>
 
-            <a
-              href={externalUrl('https://www.worldcabletricks.com/', { ref: true })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.wctBanner}
-            >
-              <img src="/wct-logo.png" alt="World Cable Tricks" width={48} height={48} loading="lazy" className={styles.wctLogo} />
-              <div className={styles.wctBody}>
-                <p className={styles.wctTitle}>{tr.wctTitle}</p>
-                <p className={styles.wctText}>{tr.wctText}</p>
-              </div>
-              <span className={styles.wctBtn}>
-                {tr.wctButton} <Icon name="arrow-right" size={15} />
-              </span>
-            </a>
+            <PartnerBanner
+              href="https://www.worldcabletricks.com/"
+              logo={<img src="/wct-logo.png" alt="World Cable Tricks" width={48} height={48} loading="lazy" className={styles.partnerLogo} />}
+              title={tr.wctTitle}
+              text={tr.wctText}
+              button={tr.wctButton}
+            />
+            <PartnerBanner
+              href={lang === 'en' ? 'https://wakeon.fr/en/wakeon-game' : 'https://wakeon.fr/wakeon-game'}
+              logo={<img src="/wakeon-logo.svg" alt="Wakeon" width={48} height={48} loading="lazy" className={styles.partnerLogo} />}
+              title={tr.wakeonTitle}
+              text={tr.wakeonText}
+              button={tr.wakeonButton}
+            />
           </>
         )}
       </div>
